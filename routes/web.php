@@ -19,7 +19,7 @@ Route::middleware('auth')->group(function () {
     require __DIR__.'/web/facecard.php';    // employee list, profile, assessments
     require __DIR__.'/web/idp.php';         // development plans + approval runtime
     require __DIR__.'/web/talent.php';      // report, import center
-    require __DIR__.'/web/master-data.php'; // master data + IDP settings
+    require __DIR__.'/web/master-data.php'; // master data + IDP / facecard settings
     require __DIR__.'/web/admin.php';       // user guide, roles, approval layers
 });
 

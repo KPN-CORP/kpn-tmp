@@ -39,6 +39,7 @@ class PermissionSeeder extends Seeder
             // the PDF); the matching input_* implies it. See FacecardVisibility.
             ['name' => 'input_successor_position', 'label' => 'Input Successor to Position', 'group' => 'Facecard', 'section' => 'Input'],
             ['name' => 'input_competency_assessment', 'label' => 'Input Competency Assessment', 'group' => 'Facecard', 'section' => 'Input'],
+            ['name' => 'edit_assessment_idp', 'label' => 'Edit IDP Plans from Competency Assessment', 'group' => 'Facecard', 'section' => 'Input'],
             ['name' => 'input_year_on_year', 'label' => 'Input Year-on-Year 9-Box Mapping', 'group' => 'Facecard', 'section' => 'Input'],
             ['name' => 'view_year_on_year', 'label' => 'View Year-on-Year 9-Box Mapping', 'group' => 'Facecard', 'section' => 'View'],
             ['name' => 'view_critical_position', 'label' => 'View Critical Position', 'group' => 'Facecard', 'section' => 'View'],
@@ -65,6 +66,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'manage_master_training', 'label' => 'Manage Master Training', 'group' => 'IDP Settings', 'section' => 'Manage'],
             ['name' => 'manage_master_development', 'label' => 'Manage Master Development', 'group' => 'IDP Settings', 'section' => 'Manage'],
             ['name' => 'manage_review_tools', 'label' => 'Manage Review Tools', 'group' => 'IDP Settings', 'section' => 'Manage'],
+            ['name' => 'manage_matrix_grade', 'label' => 'Manage Matrix Grade', 'group' => 'Facecard Settings', 'section' => 'Manage'],
             ['name' => 'view_approval_setting', 'label' => 'View & Manage Approval Setting', 'group' => 'Admin', 'section' => 'View'],
 
             // User Guide

@@ -3,6 +3,7 @@
 namespace App\Services\Idp\Rules;
 
 use App\Models\Competency;
+use App\Models\CompetencyKeyBehavior;
 use App\Support\FailsValidation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -201,12 +202,15 @@ class CompetencyMasterRules
             return;
         }
 
-        $kept = collect($data['proficiency_levels'] ?? [])
-            ->map(fn ($row) => (int) (((array) $row)['id'] ?? 0))
+        $levels = collect($data['proficiency_levels'] ?? [])->map(fn ($row) => (array) $row);
+        $kept = $levels->map(fn ($row) => (int) ($row['id'] ?? 0))->filter()->all();
+        $keptBehaviors = $levels
+            ->flatMap(fn ($row) => (array) ($row['key_behaviors'] ?? []))
+            ->map(fn ($behavior) => (int) (((array) $behavior)['id'] ?? 0))
             ->filter()
             ->all();
 
-        if ($blocker = $this->removalBlocker($master, $kept)) {
+        if ($blocker = $this->removalBlocker($master, $kept, $keptBehaviors)) {
             $this->fail('proficiency_levels', $blocker);
         }
     }
@@ -225,13 +229,18 @@ class CompetencyMasterRules
      * than a validation error, which is the only reason it does not simply call
      * {@see check()}.
      *
+     * A key behavior an IDP plan develops (a competency assessment planned it)
+     * cannot go either: the plan stores its name, but re-planning matches plans
+     * to behaviors by id.
+     *
      * @param  array<int, int>  $keptIds  ids of the rungs that survive
+     * @param  array<int, int>|null  $keptBehaviorIds  ids of the key behaviors that survive; null skips that check
      */
-    public function removalBlocker(Competency $competency, array $keptIds): ?string
+    public function removalBlocker(Competency $competency, array $keptIds, ?array $keptBehaviorIds = null): ?string
     {
         $removed = $competency->proficiencyLevels()
             ->when($keptIds !== [], fn ($q) => $q->whereNotIn('id', $keptIds))
-            ->withExists(['implementations', 'trainings', 'developmentPrograms'])
+            ->withExists(['implementations', 'trainings', 'developmentPrograms', 'matrixGradeTargets', 'assessmentTargetScores', 'assessmentAchievedScores'])
             ->get();
 
         foreach ($removed as $level) {
@@ -239,6 +248,8 @@ class CompetencyMasterRules
                 (bool) $level->implementations_exists => 'it is used in a master implementation',
                 (bool) $level->trainings_exists => 'it is assigned to a master training',
                 (bool) $level->development_programs_exists => 'it is assigned to a development program',
+                (bool) $level->matrix_grade_targets_exists => 'it is a target level in the matrix grade',
+                $level->assessment_target_scores_exists || $level->assessment_achieved_scores_exists => 'it is used in a competency assessment',
                 default => null,
             };
 
@@ -247,6 +258,18 @@ class CompetencyMasterRules
             }
         }
 
-        return null;
+        if ($keptBehaviorIds === null) {
+            return null;
+        }
+
+        $plannedBehavior = CompetencyKeyBehavior::query()
+            ->whereIn('competency_proficiency_level_id', $competency->proficiencyLevels()->select('id'))
+            ->when($keptBehaviorIds !== [], fn ($q) => $q->whereNotIn('id', $keptBehaviorIds))
+            ->whereHas('developmentPlans')
+            ->first();
+
+        return $plannedBehavior
+            ? "Cannot remove the key behavior '{$plannedBehavior->name_en}': an IDP plan develops it."
+            : null;
     }
 }

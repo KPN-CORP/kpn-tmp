@@ -135,6 +135,18 @@ export const navigation: NavItem[] = [
     },
     {
         section: 'administration',
+        label: 'facecardSetting',
+        icon: 'fa-solid fa-id-card-clip',
+        children: [
+            {
+                label: 'facecardSettingMatrixGrade',
+                href: route('facecard_setting.matrix_grade'),
+                permission: 'manage_matrix_grade',
+            },
+        ],
+    },
+    {
+        section: 'administration',
         label: 'importCenter',
         icon: 'fa-solid fa-file-import',
         href: route('import.index'),

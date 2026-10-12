@@ -484,7 +484,8 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
 
         // The service deletes the rungs the list leaves out, and a rung another
         // screen points at must not go that way.
-        if ($existing !== null && ($blocker = $this->rules->removalBlocker($existing, $kept))) {
+        $keptBehaviors = collect($out)->flatMap(fn ($rung) => $rung['key_behaviors'])->pluck('id')->filter()->all();
+        if ($existing !== null && ($blocker = $this->rules->removalBlocker($existing, $kept, $keptBehaviors))) {
             $this->errors[] = "Row {$line}: {$blocker}";
 
             return null;

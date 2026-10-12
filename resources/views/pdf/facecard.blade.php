@@ -46,14 +46,23 @@
         <p class="muted">No competency assessment recorded.</p>
     @else
         <table class="grid">
-            <thead><tr><th>Period</th><th>Matrix Grade</th>@if($visible['proposed_grade'] ?? false)<th>Proposed Grade</th>@endif @if($visible['priority_dev'] ?? false)<th>Priority</th>@endif</tr></thead>
+            {{-- Scored against the proposed grade's Matrix Grade. An assessment
+                 made before the matrix carries no fit, only its old matrix grade. --}}
+            @php($verdicts = ['recommended' => 'Recommended', 'needDevelopment' => 'Need Development', 'notRecommended' => 'Not Recommended'])
+            <thead><tr><th>Period</th>@if($visible['proposed_grade'] ?? false)<th>Proposed Grade</th>@endif<th>Competency Fit</th>@if($visible['priority_dev'] ?? false)<th>Priority</th>@endif</tr></thead>
             <tbody>
             @foreach($competencyAssessments as $a)
                 <tr>
-                    <td>{{ $a->period }}</td>
-                    <td>{{ $a->matrix_grade ?? '—' }}</td>
-                    @if($visible['proposed_grade'] ?? false)<td>{{ $a->proposed_grade ?? '—' }}</td>@endif
-                    @if($visible['priority_dev'] ?? false)<td>{{ $a->priority_for_development ?? '—' }}</td>@endif
+                    <td>{{ $a['period'] }}</td>
+                    @if($visible['proposed_grade'] ?? false)<td>{{ $a['proposed_grade'] ?? '—' }}</td>@endif
+                    <td>
+                        @if($a['fit'])
+                            {{ $a['fit']['met'] }} / {{ $a['fit']['total'] }} met — {{ $verdicts[$a['fit']['status']] ?? '' }}
+                        @else
+                            <span class="muted">Old assessment{{ $a['matrix_grade'] ? ' — matrix grade '.$a['matrix_grade'] : '' }}</span>
+                        @endif
+                    </td>
+                    @if($visible['priority_dev'] ?? false)<td>{{ $a['priority_for_development'] ?? '—' }}</td>@endif
                 </tr>
             @endforeach
             </tbody>

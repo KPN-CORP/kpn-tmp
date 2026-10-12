@@ -7,6 +7,7 @@ use App\Http\Controllers\CompetencyTypeController;
 use App\Http\Controllers\DevelopmentModelPackageController;
 use App\Http\Controllers\IdpSettingController;
 use App\Http\Controllers\MasterDataController;
+use App\Http\Controllers\MatrixGradeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -103,4 +104,15 @@ Route::middleware('permission:'.MasterDataType::anyPermission())
         // read back from the log on disk, not from the database.
         Route::put('{type}/{id}/active', [MasterDataController::class, 'toggleActive'])->name('active');
         Route::get('{type}/{id}/status-history', [MasterDataController::class, 'statusHistory'])->name('statusHistory');
+    });
+
+// ------------------------------------------------------------ Facecard Settings
+// Matrix grade: per period + corporate grade, the competencies expected and the
+// target proficiency level of each.
+Route::middleware('permission:manage_matrix_grade')
+    ->prefix('facecard-setting/matrix-grade')->name('facecard_setting.matrix_grade')->group(function () {
+        Route::get('/', [MatrixGradeController::class, 'index']);
+        Route::post('/', [MatrixGradeController::class, 'store'])->name('.store');
+        Route::put('{matrixGrade}', [MatrixGradeController::class, 'update'])->name('.update');
+        Route::delete('{matrixGrade}', [MatrixGradeController::class, 'destroy'])->name('.destroy');
     });

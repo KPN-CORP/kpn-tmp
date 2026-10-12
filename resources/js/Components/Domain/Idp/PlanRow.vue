@@ -93,7 +93,10 @@ const resultPill = computed<{ tone: Tone; label: string; icon: string }>(() => {
 
 /** Why the row cannot be edited, for the disabled control's tooltip. */
 const lockReason = computed(() => {
-    if (stage.value.frozen_by_planning) return s.value.lockedInReview
+    if (stage.value.from_assessment && !['pending', 'approved'].includes(result.value.status)) {
+        return t.value.idp.fromAssessmentLocked
+    }
+    if (stage.value.frozen_by_planning && !stage.value.from_assessment) return s.value.lockedInReview
     if (result.value.status === 'pending') return r.value.lockedResultPending
     if (result.value.status === 'approved') return r.value.lockedResultApproved
     return ''
@@ -166,9 +169,21 @@ const mark = computed<'decide' | 'revise' | 'plain'>(() => {
                 {{ t.approvalFlow.reviseBadge }}
             </span>
             <div class="font-medium text-slate-800">{{ competencyLabel }}</div>
+            <div v-if="plan.key_behavior" class="mt-0.5 flex items-start gap-1 text-xs text-slate-600">
+                <i class="fa-solid fa-person-running mt-0.5 text-[10px] text-slate-400" />
+                <span>{{ plan.key_behavior }}</span>
+            </div>
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
                 <span class="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
                     {{ typeLabel }}
+                </span>
+                <span
+                    v-if="stage.from_assessment"
+                    class="inline-flex items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700"
+                    :title="t.idp.fromAssessmentLocked"
+                >
+                    <i class="fa-solid fa-clipboard-list text-[10px]" />
+                    {{ t.idp.fromAssessment }}
                 </span>
                 <span
                     v-if="plan.review_tools"

@@ -6,6 +6,7 @@ use App\Models\CompetencyAssessment;
 use App\Models\Employee;
 use App\Models\PerformanceAppraisal;
 use App\Models\ResultSummary;
+use App\Services\Facecard\CompetencyAssessmentService;
 use App\Services\FacecardVisibility;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
@@ -22,6 +23,7 @@ class FacecardPdfRenderer implements BulkPdfRenderer
         $employees = Employee::whereIn('employee_id', $employeeIds)->get()->keyBy('employee_id');
 
         $assessments = CompetencyAssessment::whereIn('employee_id', $employeeIds)
+            ->with(CompetencyAssessmentService::WITH)
             ->orderByDesc('period')
             ->get()
             ->groupBy('employee_id');
@@ -39,9 +41,8 @@ class FacecardPdfRenderer implements BulkPdfRenderer
 
             yield "facecard_{$employeeId}.pdf" => Pdf::loadView('pdf.facecard', [
                 'employee' => $employee,
-                'competencyAssessments' => FacecardVisibility::assessments(
-                    $assessments->get($employeeId) ?? collect(),
-                    $visible,
+                'competencyAssessments' => app(CompetencyAssessmentService::class)->presentAll(
+                    FacecardVisibility::assessments($assessments->get($employeeId) ?? collect(), $visible),
                 ),
                 'appraisals' => FacecardVisibility::appraisals($appraisals->get($employeeId) ?? collect(), $visible),
                 'resultSummary' => FacecardVisibility::resultSummary($summaries->get($employeeId), $visible),

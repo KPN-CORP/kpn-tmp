@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssessmentPlanController;
 use App\Http\Controllers\IdpApprovalController;
 use App\Http\Controllers\IdpController;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +37,10 @@ Route::prefix('idp')->name('idp.')->group(function () {
     Route::post('/', [IdpController::class, 'store'])->name('store');
     Route::put('{idp}', [IdpController::class, 'update'])->name('update');
     Route::delete('{idp}', [IdpController::class, 'destroy'])->name('destroy');
+
+    // --- Plans a competency assessment created (edit_assessment_idp) ---
+    Route::put('assessment-plans/{idp}', [AssessmentPlanController::class, 'update'])->name('assessment_plan.update');
+    Route::delete('assessment-plans/{idp}', [AssessmentPlanController::class, 'destroy'])->name('assessment_plan.destroy');
 
     // --- The two-stage workflow (gated by IDP visibility) ---
     //   planning: the whole plan set, submitted once per package

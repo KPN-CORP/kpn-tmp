@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use Database\Factories\CompetencyAssessmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CompetencyAssessment extends Model
 {
-    /** @use HasFactory<\Database\Factories\CompetencyAssessmentFactory> */
+    /** @use HasFactory<CompetencyAssessmentFactory> */
     use HasFactory;
 
     protected $connection = 'mysql';
@@ -20,6 +22,9 @@ class CompetencyAssessment extends Model
         'assessment_date',
         'matrix_grade',
         'proposed_grade',
+        // The grade's verdict cut-offs as they stood when this was saved.
+        'recommended_min',
+        'need_development_min',
         'priority_for_development',
         'period',
         'synergized_team_score',
@@ -38,7 +43,18 @@ class CompetencyAssessment extends Model
     ];
 
     /**
-     * Human competency label => score-column prefix.
+     * The competencies of the proposed grade's Matrix Grade, each with the
+     * level reached and the level expected. Empty on an assessment made before
+     * the matrix existed — that one only carries the nine legacy columns.
+     */
+    public function scores(): HasMany
+    {
+        return $this->hasMany(CompetencyAssessmentScore::class)->orderBy('id');
+    }
+
+    /**
+     * Human competency label => score-column prefix. Legacy: the nine fixed
+     * columns only old assessments carry.
      */
     public static function getCompetencyMap(): array
     {

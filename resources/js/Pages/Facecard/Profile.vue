@@ -5,7 +5,7 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 import Drawer from '@/Components/Domain/Drawer.vue'
 import UnsavedChangesDialog from '@/Components/Domain/UnsavedChangesDialog.vue'
 import NineBoxSection from '@/Components/Domain/NineBoxSection.vue'
-import CompetencySection, { type Assessment, type MatrixConfig } from '@/Components/Domain/CompetencySection.vue'
+import CompetencySection, { type Assessment, type AssessmentMatrix } from '@/Components/Domain/CompetencySection.vue'
 import InternalMovementSection from '@/Components/Domain/InternalMovementSection.vue'
 import IdpPanel from '@/Components/Domain/IdpPanel.vue'
 import ClientTable, { type Column } from '@/Components/Domain/ClientTable.vue'
@@ -14,7 +14,7 @@ import { useLocale } from '@/Composables/useLocale'
 import { seedForm, useUnsavedGuard } from '@/Composables/useUnsavedGuard'
 import { formatDate as fmtDate, formatDateTime } from '@/Composables/useDate'
 import { route } from '@/Config/route'
-import type { DevelopmentModelView, IdpOptions, PlanningState, ProgramOption, StageProgress } from '@/types/idp'
+import type { AssessmentPlanOptions, DevelopmentModelView, IdpOptions, PlanningState, ProgramOption, StageProgress } from '@/types/idp'
 
 const { t } = useLocale()
 
@@ -76,9 +76,11 @@ const props = defineProps<{
     successorLabel: string | null
     movements: Movement[]
     movementAttributes: string[]
-    matrixGradeConfigs: MatrixConfig[]
+    assessmentMatrix: AssessmentMatrix
+    assessmentPlanOptions: AssessmentPlanOptions | null
     canInputNineBox: boolean
     canInputCompetency: boolean
+    canEditAssessmentPlans?: boolean
     canInputSuccession: boolean
     // Restricted fields the viewer may see (FacecardVisibility). The server has
     // already blanked the hidden ones; these only drop their empty rows.
@@ -102,6 +104,7 @@ const props = defineProps<{
     competencyMap?: Record<string, ProgramOption[]>
     planning?: PlanningState
     progress?: StageProgress
+    idpAssessmentOptions?: AssessmentPlanOptions | null
 }>()
 
 const emp = props.employee.data
@@ -567,8 +570,10 @@ function deletePhoto() {
             <CompetencySection
                 :employee-id="emp.employee_id"
                 :assessments="competencyAssessments"
-                :matrix-configs="matrixGradeConfigs"
+                :matrix="assessmentMatrix"
+                :plan-options="assessmentPlanOptions"
                 :can-input="canInputCompetency"
+                :can-edit-plans="canEditAssessmentPlans"
                 :show-proposed-grade="visibility.proposed_grade"
                 :show-priority="visibility.priority_dev"
             />
@@ -585,6 +590,7 @@ function deletePhoto() {
                 :competency-map="competencyMap"
                 :planning="planning"
                 :progress="progress"
+                :assessment-options="idpAssessmentOptions"
                 :reload-url="route('employee.profile', emp.employee_id)"
                 :can-edit="false"
             />

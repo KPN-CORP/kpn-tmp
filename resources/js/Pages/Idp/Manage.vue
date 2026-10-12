@@ -7,6 +7,7 @@ import DownloadMenu from '@/Components/Domain/Idp/DownloadMenu.vue'
 import { useLocale } from '@/Composables/useLocale'
 import { route } from '@/Config/route'
 import type {
+    AssessmentPlanOptions,
     DevelopmentModelView,
     IdpOptions,
     PlanningState,
@@ -23,6 +24,7 @@ const props = defineProps<{
     competencyMap: Record<string, ProgramOption[]>
     planning: PlanningState
     progress: StageProgress
+    idpAssessmentOptions?: AssessmentPlanOptions | null
     /**
      * False when the viewer is here only as an approver on this employee's
      * chain: they may decide, not edit, upload or submit.
@@ -59,6 +61,7 @@ const emp = props.employee.data
             :competency-map="competencyMap"
             :planning="planning"
             :progress="progress"
+            :assessment-options="idpAssessmentOptions"
             :reload-url="route('idp.show', emp.employee_id)"
         />
     </AppLayout>

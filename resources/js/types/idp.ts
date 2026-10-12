@@ -52,6 +52,19 @@ export interface IdpOptions {
     unitsOfMeasurement: UomOption[]
 }
 
+/**
+ * What an assessment-created plan picks from (AssessmentPlanService::options):
+ * the active cycle's development models, each competency's programs and the
+ * unit catalogue. Read by the assessment form and the IDP edit drawer.
+ */
+export interface AssessmentPlanOptions {
+    package: { id: number; name: string } | null
+    models: { id: number; name: string; name_en: string; name_id: string | null; percentage: number }[]
+    /** competency id => the programs it can be developed by */
+    programs: Record<string, ProgramOption[]>
+    unitsOfMeasurement: UomOption[]
+}
+
 export type StepStatus = 'pending' | 'approved' | 'rejected'
 
 export interface ApprovalStep {
@@ -92,6 +105,13 @@ export interface ResultState {
 }
 
 export interface PlanStage {
+    /**
+     * Created by a competency assessment for an Area of Development: approved
+     * on creation, never edited or deleted — only its result is filed.
+     */
+    from_assessment: boolean
+    /** The competency an assessment plan develops — set only when the viewer may edit it. */
+    assessment_competency_id: number | null
     planning_approved: boolean
     planning_approved_at: string | null
     can_edit: boolean
@@ -106,6 +126,8 @@ export interface Plan {
     development_model_id: number
     competency_type: string
     competency_name: string
+    /** The key behavior an assessment-created plan develops (its name at the time). */
+    key_behavior: string | null
     development_program: string
     review_tools: string | null
     expected_outcome: string | null

@@ -13,6 +13,7 @@ import DownloadMenu from '@/Components/Domain/Idp/DownloadMenu.vue'
 import { useLocale } from '@/Composables/useLocale'
 import { route } from '@/Config/route'
 import type {
+    AssessmentPlanOptions,
     DevelopmentModelView,
     IdpOptions,
     PlanningState,
@@ -31,6 +32,7 @@ const props = defineProps<{
     competencyMap?: Record<string, ProgramOption[]>
     planning?: PlanningState
     progress?: StageProgress
+    idpAssessmentOptions?: AssessmentPlanOptions | null
 }>()
 
 const emp = computed(() => props.employee?.data ?? null)
@@ -55,6 +57,7 @@ const emp = computed(() => props.employee?.data ?? null)
             :competency-map="competencyMap"
             :planning="planning"
             :progress="progress"
+            :assessment-options="idpAssessmentOptions"
             :reload-url="route('idp.mine')"
         />
 

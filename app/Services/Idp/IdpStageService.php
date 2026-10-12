@@ -81,7 +81,10 @@ class IdpStageService
      */
     public function plansIn(string $employeeId, int $packageId): Collection
     {
-        return IndividualDevelopmentPlan::where('employee_id', $employeeId)
+        // The employee's own plans only: an assessment-created plan is approved
+        // on creation and never part of the set that goes for sign-off.
+        return IndividualDevelopmentPlan::own()
+            ->where('employee_id', $employeeId)
             ->whereIn('development_model_id', $this->modelIdsFor($packageId) ?: [0])
             ->get();
     }
@@ -207,7 +210,11 @@ class IdpStageService
                 : IndividualDevelopmentPlan::where('employee_id', $employeeId)
                     ->whereIn('development_model_id', $this->modelIdsFor($packageId) ?: [0])
                     ->lockForUpdate()
-                    ->get();
+                    ->get()
+                    // Locked with the rest, but not part of the set: an
+                    // assessment-created plan is never submitted or withdrawn.
+                    ->reject->isFromAssessment()
+                    ->values();
 
             return $work($plans);
         });
@@ -244,6 +251,34 @@ class IdpStageService
                 ? 'The result of this program is awaiting approval, so the program itself can no longer be changed.'
                 : 'The result of this program has been approved, so the program itself can no longer be changed.',
         ]);
+    }
+
+    /**
+     * Of the given plans, those whose latest result round is pending or
+     * approved — settled, so the plan can no longer change (see
+     * {@see assertResultNotSettled()}). One query for the lot.
+     *
+     * @param  iterable<int>  $planIds
+     * @return list<int>
+     */
+    public function settledPlanIds(iterable $planIds): array
+    {
+        $ids = collect($planIds)->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+
+        return IdpApproval::result()
+            ->whereIn('individual_development_plan_id', $ids)
+            ->orderBy('id')
+            ->get(['individual_development_plan_id', 'status'])
+            // Ascending, so the latest round of each result wins.
+            ->keyBy('individual_development_plan_id')
+            ->filter(fn (IdpApproval $a) => in_array($a->status, ['pending', 'approved'], true))
+            ->keys()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     /**
@@ -284,7 +319,10 @@ class IdpStageService
             ->filter()
             ->all();
 
-        return IndividualDevelopmentPlan::where('employee_id', $employeeId)
+        // An assessment-created plan keeps its approval: it was never part of
+        // the set that changed.
+        return IndividualDevelopmentPlan::own()
+            ->where('employee_id', $employeeId)
             ->whereIn('development_model_id', $modelIds)
             ->whereNotNull('planning_approved_at')
             ->when($settled, fn ($q) => $q->whereNotIn('id', $settled))

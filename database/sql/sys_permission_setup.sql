@@ -10,7 +10,7 @@
 -- Safe to re-run: every statement is an upsert / INSERT IGNORE, and an existing
 -- (shared) role is never modified.
 --   Part 1  register this app's domain
---   Part 2  this app's permission catalogue (44)
+--   Part 2  this app's permission catalogue (46)
 --   Part 3  this app's roles + their permissions
 --   Part 4  role assignments (model_has_roles)
 -- =============================================================================
@@ -42,6 +42,7 @@ INSERT INTO permissions (domain_id, name, label, `group`, section, guard_name, c
     (@domain_id, 'pm_download_idp', 'Download IDP', 'Data Access Permission', 'People Manager', 'web', NOW(), NOW()),
     (@domain_id, 'input_successor_position', 'Input Successor to Position', 'Facecard', 'Input', 'web', NOW(), NOW()),
     (@domain_id, 'input_competency_assessment', 'Input Competency Assessment', 'Facecard', 'Input', 'web', NOW(), NOW()),
+    (@domain_id, 'edit_assessment_idp', 'Edit IDP Plans from Competency Assessment', 'Facecard', 'Input', 'web', NOW(), NOW()),
     (@domain_id, 'input_year_on_year', 'Input Year-on-Year 9-Box Mapping', 'Facecard', 'Input', 'web', NOW(), NOW()),
     (@domain_id, 'view_year_on_year', 'View Year-on-Year 9-Box Mapping', 'Facecard', 'View', 'web', NOW(), NOW()),
     (@domain_id, 'view_critical_position', 'View Critical Position', 'Facecard', 'View', 'web', NOW(), NOW()),
@@ -53,6 +54,7 @@ INSERT INTO permissions (domain_id, name, label, `group`, section, guard_name, c
     (@domain_id, 'manage_master_training', 'Manage Master Training', 'IDP Settings', 'Manage', 'web', NOW(), NOW()),
     (@domain_id, 'manage_master_development', 'Manage Master Development', 'IDP Settings', 'Manage', 'web', NOW(), NOW()),
     (@domain_id, 'manage_review_tools', 'Manage Review Tools', 'IDP Settings', 'Manage', 'web', NOW(), NOW()),
+    (@domain_id, 'manage_matrix_grade', 'Manage Matrix Grade', 'Facecard Settings', 'Manage', 'web', NOW(), NOW()),
     (@domain_id, 'delete_all_import_logs', 'Delete All Import Logs', 'Import Center', 'Delete', 'web', NOW(), NOW()),
     (@domain_id, 'import_competency_type', 'Import Master Competency Type', 'Import Center', 'Import Master Data', 'web', NOW(), NOW()),
     (@domain_id, 'import_competency', 'Import Master Competency', 'Import Center', 'Import Master Data', 'web', NOW(), NOW()),
@@ -92,7 +94,7 @@ ON DUPLICATE KEY UPDATE id = id;  -- existing shared role: leave it as it is
 -- role -> permissions: this domain's permissions, roles matched by name
 -- (case-insensitive, so 'Superadmin' finds 'superadmin')
 
--- Superadmin (44)
+-- Superadmin (46)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Superadmin';  -- every permission of this domain
@@ -140,7 +142,7 @@ WHERE p.domain_id = @domain_id AND r.name = 'Employee (Self-Service)'
     'pm_download_idp'
   );
 
--- Admin (35)
+-- Admin (37)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Admin'
@@ -149,6 +151,7 @@ WHERE p.domain_id = @domain_id AND r.name = 'Admin'
     'view_approval_setting',
     'input_successor_position',
     'input_competency_assessment',
+    'edit_assessment_idp',
     'view_year_on_year',
     'view_critical_position',
     'view_successor_type',
@@ -159,6 +162,7 @@ WHERE p.domain_id = @domain_id AND r.name = 'Admin'
     'manage_master_training',
     'manage_master_development',
     'manage_review_tools',
+    'manage_matrix_grade',
     'delete_all_import_logs',
     'import_competency_type',
     'import_competency',

@@ -25,6 +25,7 @@ import StageTracker from '@/Components/Domain/Idp/StageTracker.vue'
 import PlanSignOffCard from '@/Components/Domain/Idp/PlanSignOffCard.vue'
 import PlanTable from '@/Components/Domain/Idp/PlanTable.vue'
 import ResultDrawer from '@/Components/Domain/Idp/ResultDrawer.vue'
+import AssessmentPlanDrawer from '@/Components/Domain/Idp/AssessmentPlanDrawer.vue'
 import DecisionDrawer from '@/Components/Domain/Idp/DecisionDrawer.vue'
 import ApprovalChain from '@/Components/Domain/Idp/ApprovalChain.vue'
 import PlanFilters from '@/Components/Domain/Idp/PlanFilters.vue'
@@ -42,6 +43,7 @@ import { formatDateTime } from '@/Composables/useDate'
 import { route } from '@/Config/route'
 import type {
     ApprovalInfo,
+    AssessmentPlanOptions,
     DevelopmentModelView,
     IdpOptions,
     MasterOption,
@@ -67,8 +69,13 @@ const props = withDefaults(
         canEdit?: boolean
         /** Pin the tracker under the top bar so the plans scroll beneath it. */
         stickyHeader?: boolean
+        /**
+         * What the edit drawer for an assessment-created plan picks from; null
+         * when the viewer may not change those plans (edit_assessment_idp).
+         */
+        assessmentOptions?: AssessmentPlanOptions | null
     }>(),
-    { canEdit: true, stickyHeader: false },
+    { canEdit: true, stickyHeader: false, assessmentOptions: null },
 )
 
 const emp = props.employee
@@ -588,7 +595,23 @@ function openCreate(modelId: number) {
     loadForm({ ...blankPlan(), development_model_id: modelId })
 }
 
+// A plan a competency assessment created has its own drawer and endpoint:
+// its competency and key behavior are fixed, and it stays approved.
+const assessmentPlan = ref<Plan | null>(null)
+const assessmentPlanOpen = ref(false)
+
+// The actions column also shows when only assessment plans can be changed
+// (the profile's tab is otherwise view-only).
+const hasAssessmentActions = computed(() =>
+    props.developmentModels.some((m) => m.plans.some((p) => p.stage.from_assessment && (p.stage.can_edit || p.stage.can_delete))),
+)
+
 function openEdit(plan: Plan) {
+    if (plan.stage.from_assessment) {
+        assessmentPlan.value = plan
+        assessmentPlanOpen.value = true
+        return
+    }
     editingId.value = plan.id
     loadForm({
         ...blankPlan(),
@@ -684,7 +707,11 @@ function askDelete(plan: Plan) {
 function doDelete() {
     if (!pendingDelete.value) return
     deleting.value = true
-    router.delete(route('idp.destroy', pendingDelete.value.id), {
+    const target = pendingDelete.value
+    const url = target.stage.from_assessment
+        ? route('idp.assessment_plan.destroy', target.id)
+        : route('idp.destroy', target.id)
+    router.delete(url, {
         preserveScroll: true,
         preserveState: true,
         onFinish: () => {
@@ -1021,7 +1048,7 @@ defineExpose({ openUpload })
                 :uom-labels="uomLabels"
                 :can-edit="canEdit"
                 :plans-editable="planning.plans_editable"
-                :rows-editable="canEdit"
+                :rows-editable="canEdit || hasAssessmentActions"
                 :submitting-result-id="submittingResultId"
                 :focus-plan-id="focusPlanId"
                 :highlight-plan-id="highlightPlanId"
@@ -1507,6 +1534,14 @@ defineExpose({ openUpload })
         </Drawer>
 
         <!-- Stage 3 — file a result -->
+        <AssessmentPlanDrawer
+            :show="assessmentPlanOpen"
+            :plan="assessmentPlan"
+            :options="assessmentOptions"
+            :competency-label="assessmentPlan ? localize(competencyLabels, assessmentPlan.competency_name) : ''"
+            @close="assessmentPlanOpen = false"
+        />
+
         <ResultDrawer
             :show="resultOpen"
             :plan="resultPlan"
@@ -1617,7 +1652,7 @@ defineExpose({ openUpload })
                 {{ localize(competencyLabels, pendingDelete.competency_name) }}
             </p>
             <p
-                v-if="withdrawsApproval"
+                v-if="withdrawsApproval && !pendingDelete?.stage.from_assessment"
                 class="mt-2 flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800"
             >
                 <i class="fa-solid fa-rotate mt-0.5" />

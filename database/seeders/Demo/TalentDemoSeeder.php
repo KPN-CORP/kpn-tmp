@@ -106,15 +106,18 @@ class TalentDemoSeeder extends Seeder
     }
 
     /**
-     * A competency assessment for both periods, with the matrix grade derived
-     * by the same service the scoring form uses.
+     * A 2025 competency assessment in the OLD nine-column shape, with its
+     * matrix grade derived the old way — so the profile's "assessed before the
+     * Matrix Grade" view has data. 2026 is scored against the Matrix Grade by
+     * {@see CompetencyMatrixDemoSeeder}; it is not written here, so re-running
+     * this seeder never turns a scored assessment back into a legacy one.
      *
      * @param  Collection<int, Employee>  $employees
      */
     private function seedAssessments(Collection $employees): void
     {
         foreach ($employees->values() as $i => $employee) {
-            foreach ([2025, 2026] as $offset => $period) {
+            foreach ([2025] as $offset => $period) {
                 $scores = $this->scoresFor($i + $offset);
 
                 CompetencyAssessment::updateOrCreate(

@@ -12,13 +12,15 @@ use App\Models\CompetencyAssessment;
 use App\Models\Employee;
 use App\Models\FormalEducation;
 use App\Models\JobStatus;
-use App\Models\MatrixGradeConfig;
 use App\Models\MovementTransaction;
 use App\Models\PerformanceAppraisal;
 use App\Models\ResultSummary;
 use App\Models\TrainingCertification;
 use App\Models\WorkExperience;
 use App\Services\EmployeeScopeService;
+use App\Services\Facecard\AssessmentPlanService;
+use App\Services\Facecard\CompetencyAssessmentService;
+use App\Services\Facecard\MatrixGradeSettingService;
 use App\Services\FacecardVisibility;
 use App\Services\IdpService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -208,18 +210,31 @@ class EmployeeController extends Controller
                     'organizer' => $t->organizer,
                 ])),
             'appraisals' => $appraisals,
-            'competencyAssessments' => FacecardVisibility::assessments(
-                CompetencyAssessment::where('employee_id', $employeeId)->orderByDesc('period')->get(),
-                $visible,
+            'competencyAssessments' => app(CompetencyAssessmentService::class)->presentAll(
+                FacecardVisibility::assessments(
+                    CompetencyAssessment::where('employee_id', $employeeId)->orderByDesc('period')->get(),
+                    $visible,
+                ),
+                // The form re-plans from the plans each assessment created.
+                withPlans: true,
             ),
             'resultSummary' => $resultSummary,
             'visibility' => $visible,
             'successorLabel' => $this->successorLabel($resultSummary),
             'movements' => $this->movements($employeeId),
             'movementAttributes' => self::MOVEMENT_ATTRIBUTES,
-            'matrixGradeConfigs' => MatrixGradeConfig::orderBy('period')->orderBy('grade_level')->get(),
+            // Every period + grade's matrix: the proposed grade picks the one
+            // an assessment is scored against.
+            'assessmentMatrix' => $assessmentMatrix = app(MatrixGradeSettingService::class)->forAssessment(),
+            // What the assessment drawer needs to turn an Area of Development
+            // into IDP plans; only someone who may input an assessment uses it.
+            'assessmentPlanOptions' => $user->can('input_competency_assessment')
+                ? app(AssessmentPlanService::class)->options(array_column($assessmentMatrix['competencies'], 'id'))
+                : null,
             'canInputNineBox' => $user->can('input_year_on_year'),
             'canInputCompetency' => $user->can('input_competency_assessment'),
+            // May change / remove the IDP plans an assessment created.
+            'canEditAssessmentPlans' => app(AssessmentPlanService::class)->canEdit($user, $employeeId),
             'canInputSuccession' => $user->can('input_successor_position'),
             // Data Access flags for this employee — drive the download buttons
             'canDownloadFacecard' => $this->scope->canAccess($user, (string) $employeeId, ...self::FACECARD_DOWNLOAD),
@@ -349,9 +364,11 @@ class EmployeeController extends Controller
 
         $pdf = Pdf::loadView('pdf.facecard', [
             'employee' => $employee,
-            'competencyAssessments' => FacecardVisibility::assessments(
-                CompetencyAssessment::where('employee_id', $employeeId)->orderByDesc('period')->get(),
-                $visible,
+            'competencyAssessments' => app(CompetencyAssessmentService::class)->presentAll(
+                FacecardVisibility::assessments(
+                    CompetencyAssessment::where('employee_id', $employeeId)->orderByDesc('period')->get(),
+                    $visible,
+                ),
             ),
             'appraisals' => FacecardVisibility::appraisals($this->safeGet(fn () => PerformanceAppraisal::where('employee_id', $employeeId)
                 ->orderByDesc('appraisal_year')->get()), $visible),

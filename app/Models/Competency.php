@@ -92,4 +92,20 @@ class Competency extends Model
     {
         return $this->hasMany(Training::class);
     }
+
+    /**
+     * Matrix-grade targets (Facecard Settings) that expect this competency.
+     */
+    public function matrixGradeTargets(): HasMany
+    {
+        return $this->hasMany(MatrixGradeCompetency::class);
+    }
+
+    /**
+     * Competency-assessment scores recorded against this competency.
+     */
+    public function assessmentScores(): HasMany
+    {
+        return $this->hasMany(CompetencyAssessmentScore::class);
+    }
 }

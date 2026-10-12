@@ -145,6 +145,8 @@ class IdpMasterService
                 [$master->implementations(), 'it is used in a master implementation'],
                 [$master->trainings(), 'it is assigned to a master training'],
                 [$master->developmentPrograms(), 'it is developed by a development program'],
+                [$master->matrixGradeTargets(), 'it is used in the matrix grade'],
+                [$master->assessmentScores(), 'it is used in a competency assessment'],
             ]),
 
             MasterDataType::Training => $this->firstBlocker([

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * An observable behavior at one rung of a competency's own proficiency ladder:
@@ -34,5 +35,11 @@ class CompetencyKeyBehavior extends Model
             CompetencyProficiencyLevel::class,
             'competency_proficiency_level_id'
         );
+    }
+
+    /** IDP plans a competency assessment created for this behavior. */
+    public function developmentPlans(): HasMany
+    {
+        return $this->hasMany(IndividualDevelopmentPlan::class, 'key_behavior_id');
     }
 }

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Database\Seeders\Demo\ApprovalDemoSeeder;
+use Database\Seeders\Demo\CompetencyMatrixDemoSeeder;
 use Database\Seeders\Demo\IdpMasterDemoSeeder;
 use Database\Seeders\Demo\MatrixGradeDemoSeeder;
 use Database\Seeders\Demo\OperationalDemoSeeder;
@@ -31,7 +32,9 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->command?->info('Matrix grade configuration');
+        // Legacy: the nine-column minimums the 2025 (pre-Matrix Grade)
+        // assessments derive their old matrix grade from.
+        $this->command?->info('Matrix grade configuration (legacy)');
         $this->call(MatrixGradeDemoSeeder::class);
 
         $this->command?->info('IDP master data');
@@ -39,6 +42,9 @@ class DemoDataSeeder extends Seeder
 
         $this->command?->info('Talent data (assessments, succession, nine-box, IDP plans)');
         $this->call(TalentDemoSeeder::class);
+
+        $this->command?->info('Matrix grades + competency assessments scored against them');
+        $this->call(CompetencyMatrixDemoSeeder::class);
 
         $this->command?->info('Approval layers and workflows');
         $this->call(ApprovalDemoSeeder::class);

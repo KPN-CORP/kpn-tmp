@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\Templates\CompetencyAssessmentTemplateExport;
 use App\Exports\Templates\CompetencyTemplateExport;
 use App\Exports\Templates\CompetencyTypeTemplateExport;
 use App\Exports\Templates\DevelopmentProgramTemplateExport;
+use App\Exports\Templates\MatrixGradeTemplateExport;
 use App\Exports\Templates\ReviewToolTemplateExport;
 use App\Exports\Templates\TrainingTemplateExport;
 use App\Http\Controllers\Concerns\ReadsPerPage;
@@ -14,6 +16,7 @@ use App\Imports\CompetencyImport;
 use App\Imports\CompetencyTypeImport;
 use App\Imports\Contracts\ReportsImportOutcome;
 use App\Imports\DevelopmentProgramImport;
+use App\Imports\MatrixGradeImport;
 use App\Imports\ReviewToolImport;
 use App\Imports\TrainingImport;
 use App\Models\ImportLog;
@@ -23,7 +26,6 @@ use App\Services\Idp\Rules\CompetencyMasterRules;
 use App\Services\Idp\Rules\ProgramMasterRules;
 use App\Services\Idp\Rules\TrainingMasterRules;
 use App\Services\IdpMasterService;
-use App\Services\MatrixGradeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,8 +48,11 @@ class ImportController extends Controller
      * accepted) only to a user who also holds its own `import_*` permission.
      *
      * Only data types with a working importer (see processImport) are listed.
-     * Data Master, IDP, Talent Box, Proposed Grade and Succession join here —
-     * their permissions already exist — once their importers are written.
+     * IDP, Talent Box, Proposed Grade and Succession join here — their
+     * permissions already exist — once their importers are written.
+     *
+     * Matrix Grade rides on `import_data_master`, the permission facecard
+     * already had for its matrix-grade upload ("Data Master").
      *
      * @var array<string, array{label: string, permission: string}>
      */
@@ -58,6 +63,7 @@ class ImportController extends Controller
         'training' => ['label' => 'Master Training', 'permission' => 'import_training'],
         'development_program' => ['label' => 'Master Development', 'permission' => 'import_development_program'],
         'review_tools' => ['label' => 'Review Tools', 'permission' => 'import_review_tools'],
+        'matrix_grade' => ['label' => 'Matrix Grade', 'permission' => 'import_data_master'],
     ];
 
     /**
@@ -67,11 +73,13 @@ class ImportController extends Controller
      * @var array<string, class-string>
      */
     private const TEMPLATES = [
+        'competency_assessment' => CompetencyAssessmentTemplateExport::class,
         'competency_type' => CompetencyTypeTemplateExport::class,
         'competency' => CompetencyTemplateExport::class,
         'training' => TrainingTemplateExport::class,
         'development_program' => DevelopmentProgramTemplateExport::class,
         'review_tools' => ReviewToolTemplateExport::class,
+        'matrix_grade' => MatrixGradeTemplateExport::class,
     ];
 
     public function index(Request $request): Response
@@ -104,7 +112,6 @@ class ImportController extends Controller
      */
     public function processImport(
         Request $request,
-        MatrixGradeService $matrix,
         IdpMasterService $masters,
         CompetencyMasterRules $competencyRules,
         TrainingMasterRules $trainingRules,
@@ -129,12 +136,13 @@ class ImportController extends Controller
         ];
 
         $importer = match ($validated['data_type']) {
-            'competency_assessment' => new CompetencyAssessmentImport($matrix),
+            'competency_assessment' => app(CompetencyAssessmentImport::class),
             'competency_type' => new CompetencyTypeImport($masters),
             'competency' => new CompetencyImport($masters, $competencyRules),
             'training' => new TrainingImport($masters, $trainingRules, $corporate),
             'development_program' => new DevelopmentProgramImport($masters, $programRules),
             'review_tools' => new ReviewToolImport($masters),
+            'matrix_grade' => app(MatrixGradeImport::class),
             default => null,
         };
 
@@ -232,6 +240,7 @@ class ImportController extends Controller
      */
     private const LOG_ONLY_TYPES = [
         'idp' => 'import_idp',
+        // The legacy name of the matrix-grade upload; `matrix_grade` replaced it.
         'data_master' => 'import_data_master',
         'talent_box' => 'import_talent_box',
         'proposed_grade' => 'import_proposed_grade',

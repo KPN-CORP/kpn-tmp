@@ -19,6 +19,12 @@ class IndividualDevelopmentPlan extends Model
 
     protected $fillable = [
         'employee_id',
+        // Set when a competency assessment created this plan (see
+        // isFromAssessment()); the key behavior it develops, as an id and as
+        // its name at the time.
+        'competency_assessment_id',
+        'key_behavior_id',
+        'key_behavior',
         'development_model_id',
         'competency_type',
         'competency_name',
@@ -93,6 +99,22 @@ class IndividualDevelopmentPlan extends Model
     public function isPlanningApproved(): bool
     {
         return filled($this->planning_approved_at);
+    }
+
+    /**
+     * Created by a competency assessment for an Area of Development: approved
+     * on creation, outside the employee's own plan set (never submitted, never
+     * withdrawn), and not editable or deletable — only its result is filed.
+     */
+    public function isFromAssessment(): bool
+    {
+        return $this->competency_assessment_id !== null;
+    }
+
+    /** The employee's own plans — the set that goes through planning approval. */
+    public function scopeOwn($query)
+    {
+        return $query->whereNull('competency_assessment_id');
     }
 
     /**

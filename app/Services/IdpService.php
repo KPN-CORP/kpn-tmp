@@ -12,9 +12,11 @@ use App\Models\IdpApproval;
 use App\Models\IndividualDevelopmentPlan;
 use App\Models\ReviewTool;
 use App\Models\User;
+use App\Services\Facecard\AssessmentPlanService;
 use App\Services\Idp\ApprovalPresenter;
 use App\Services\Idp\IdpStageService;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Assembles the data the IDP "manage" screen needs: the development models, an
@@ -31,6 +33,7 @@ class IdpService
     public function __construct(
         private readonly ApprovalChainService $chain,
         private readonly IdpStageService $stage,
+        private readonly AssessmentPlanService $assessmentPlans,
     ) {}
 
     /**
@@ -75,7 +78,12 @@ class IdpService
             fn ($p) => $models->contains('id', $p->development_model_id),
         )->values();
 
-        $workflow = $this->workflow($employeeId, $activePackage, $models, $allPlans, $viewer, $canManage);
+        // Plans a competency assessment created are changed under a permission
+        // of their own, not the IDP's manage rights.
+        $canEditAssessment = $allPlans->contains->isFromAssessment()
+            && $this->assessmentPlans->canEdit($viewer, $employeeId);
+
+        $workflow = $this->workflow($employeeId, $activePackage, $models, $allPlans, $viewer, $canManage, $canEditAssessment);
 
         $developmentModels = $models->map(fn ($m) => [
             'id' => $m->id,
@@ -180,7 +188,28 @@ class IdpService
             'competencyMap' => $competencyMap,
             'planning' => $workflow['planning'],
             'progress' => $workflow['progress'],
+            // What the edit drawer for an assessment-created plan picks from;
+            // null when the viewer may not change those plans.
+            'idpAssessmentOptions' => $canEditAssessment
+                ? $this->assessmentPlans->options(array_filter(array_unique(array_column($workflow['planFlags'], 'assessment_competency_id'))))
+                : null,
         ];
+    }
+
+    /**
+     * Competency ids by the name key a plan stores (assessment plans name their
+     * competency verbatim) — matched case-insensitively, one query.
+     *
+     * @param  Collection<int, string>  $names
+     * @return Collection<string, int>
+     */
+    private function competencyIdsByName(Collection $names): Collection
+    {
+        $keys = $names->map(fn ($name) => AssessmentPlanService::nameKey($name))->unique()->values()->all();
+
+        return Competency::whereIn(DB::raw('LOWER(TRIM(name_en))'), $keys ?: [''])
+            ->get(['id', 'name_en'])
+            ->mapWithKeys(fn (Competency $c) => [AssessmentPlanService::nameKey($c->name_en) => $c->id]);
     }
 
     /**
@@ -199,6 +228,7 @@ class IdpService
         Collection $allPlans,
         ?User $viewer,
         bool $canManage,
+        bool $canEditAssessment = false,
     ): array {
         $viewerEmpId = $viewer?->employee_id;
         $presenter = new ApprovalPresenter;
@@ -242,6 +272,11 @@ class IdpService
 
         $chainPreview = $presenter->preview($chainLayers);
 
+        // competency name => id, for the assessment plans' edit drawer.
+        $assessmentCompetencyIds = $canEditAssessment
+            ? $this->competencyIdsByName($allPlans->filter->isFromAssessment()->pluck('competency_name'))
+            : collect();
+
         // --- Per-plan flags -------------------------------------------------
         $planFlags = [];
 
@@ -254,13 +289,27 @@ class IdpService
             $resultStatus = $result?->status;
             $settled = in_array($resultStatus, ['pending', 'approved'], true);
 
+            // Created by a competency assessment: approved on creation and
+            // locked — only its result is filed.
+            $fromAssessment = $plan->isFromAssessment();
+
             $planFlags[$plan->id] = [
+                'from_assessment' => $fromAssessment,
                 'planning_approved' => $plan->isPlanningApproved(),
                 'planning_approved_at' => $plan->planning_approved_at?->toDateTimeString(),
                 // The planning fields are editable while the set is not in
                 // flight and the result has not been settled on top of them.
-                'can_edit' => $canManage && ! $frozen && ! $settled,
-                'can_delete' => $canManage && ! $frozen && ! $settled,
+                // An assessment plan sits outside the employee's set, so only
+                // its own permission and its result lock apply.
+                'can_edit' => $fromAssessment
+                    ? $canEditAssessment && ! $settled
+                    : $canManage && ! $frozen && ! $settled,
+                'can_delete' => $fromAssessment
+                    ? $canEditAssessment && ! $settled
+                    : $canManage && ! $frozen && ! $settled,
+                'assessment_competency_id' => $fromAssessment
+                    ? $assessmentCompetencyIds->get(AssessmentPlanService::nameKey($plan->competency_name))
+                    : null,
                 'frozen_by_planning' => $frozen,
                 'result' => [
                     'status' => $plan->isPlanningApproved() ? ($resultStatus ?? 'open') : 'locked',
@@ -287,8 +336,13 @@ class IdpService
             ? $allPlans->filter(fn ($p) => ($packageOfModel[$p->development_model_id] ?? null) === $selectedId)
             : collect();
 
-        $status = $this->stage->planningStatus($currentPlanning, $packagePlans);
-        $awaiting = $packagePlans->reject->isPlanningApproved()->count();
+        // The planning stage is about the employee's OWN plans; the ones a
+        // competency assessment created are approved already and never
+        // submitted. They still count toward the result figures below.
+        $ownPlans = $packagePlans->reject->isFromAssessment()->values();
+
+        $status = $this->stage->planningStatus($currentPlanning, $ownPlans);
+        $awaiting = $ownPlans->reject->isPlanningApproved()->count();
 
         $planning = [
             'package' => $selectedPackage ? [
@@ -309,11 +363,11 @@ class IdpService
             // flight, and has something new to approve.
             'can_submit' => $canManage
                 && $selectedId !== null
-                && $packagePlans->isNotEmpty()
+                && $ownPlans->isNotEmpty()
                 && $status !== IdpStageService::PENDING
                 && $awaiting > 0,
             'plans_editable' => $this->stage->plansEditable($currentPlanning),
-            'total_plans' => $packagePlans->count(),
+            'total_plans' => $ownPlans->count(),
             'awaiting_plans' => $awaiting,
             'has_approvers' => ! empty($chainLayers),
         ];

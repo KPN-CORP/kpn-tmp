@@ -105,4 +105,26 @@ class CompetencyProficiencyLevel extends Model
     {
         return $this->hasMany(DevelopmentProgram::class, 'proficiency_level_id');
     }
+
+    /**
+     * Matrix-grade targets (Facecard Settings) that aim at this level.
+     */
+    public function matrixGradeTargets(): HasMany
+    {
+        return $this->hasMany(MatrixGradeCompetency::class, 'target_proficiency_level_id');
+    }
+
+    /**
+     * Competency-assessment scores that name this level as the target or as
+     * the level reached.
+     */
+    public function assessmentTargetScores(): HasMany
+    {
+        return $this->hasMany(CompetencyAssessmentScore::class, 'target_proficiency_level_id');
+    }
+
+    public function assessmentAchievedScores(): HasMany
+    {
+        return $this->hasMany(CompetencyAssessmentScore::class, 'achieved_proficiency_level_id');
+    }
 }

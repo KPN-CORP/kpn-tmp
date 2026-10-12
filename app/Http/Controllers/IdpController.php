@@ -575,6 +575,10 @@ class IdpController extends Controller
     {
         abort_unless($this->scope->canManageIdp($request->user(), $idp->employee_id), 403);
 
+        if ($idp->isFromAssessment()) {
+            return back()->with('error', 'This plan was set by a competency assessment and cannot be changed. Only its result can be filed.');
+        }
+
         // Read before the save: a change of development model can move the row
         // to another package, and BOTH sets then stop describing what was
         // approved.
@@ -615,6 +619,10 @@ class IdpController extends Controller
     public function destroy(Request $request, IndividualDevelopmentPlan $idp): RedirectResponse
     {
         abort_unless($this->scope->canManageIdp($request->user(), $idp->employee_id), 403);
+
+        if ($idp->isFromAssessment()) {
+            return back()->with('error', 'This plan was set by a competency assessment and cannot be deleted.');
+        }
 
         $packageId = $this->stage->packageIdFor($idp);
 
