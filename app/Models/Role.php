@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**
@@ -26,6 +27,34 @@ class Role extends SpatieRole
         'location' => 'array',
         'is_data_access' => 'boolean',
     ];
+
+    /**
+     * Only the roles that belong to THIS application.
+     *
+     * The shared `roles` table has no owning app, so every other HCIS app's
+     * roles sit in it too — locally that is 11 of 16, and they showed up on our
+     * Roles screen carrying members we know nothing about. What does partition
+     * them is the permissions they hold: `permissions` is domain-scoped (see
+     * Permission's global scope), so "holds at least one permission" means
+     * "holds at least one permission of ours".
+     *
+     * A role of ours therefore cannot exist without a permission, which is why
+     * saving one requires at least one (RoleController::validateRole()).
+     *
+     * @param  Builder<Role>  $query
+     */
+    public function scopeOfThisApp(Builder $query): void
+    {
+        $query->whereHas('permissions');
+    }
+
+    /** Whether this role holds any permission of this application. */
+    public function belongsToThisApp(): bool
+    {
+        return $this->relationLoaded('permissions')
+            ? $this->permissions->isNotEmpty()
+            : $this->permissions()->exists();
+    }
 
     /**
      * Spatie clears the pivot with a bare detach(), which would also strip the

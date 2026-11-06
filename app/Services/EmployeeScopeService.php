@@ -62,7 +62,7 @@ class EmployeeScopeService
 
         // Basic roles that actually carry business-unit / company / location
         // scopes (data-access roles are auto-applied, never a visibility source).
-        $scopedRoles = $roles
+        $scopedRoles = $this->rolesOfThisApp($roles)
             ->reject(fn ($role) => $role->is_data_access)
             ->reject(fn ($role) => $this->roleIsUnscoped($role));
 
@@ -119,7 +119,7 @@ class EmployeeScopeService
         }
 
         // (1) Object visibility from assigned, scoped BASIC roles.
-        $scopedRoles = $user->roles
+        $scopedRoles = $this->rolesOfThisApp($user->roles)
             ->reject(fn ($role) => $role->is_data_access)
             ->reject(fn ($role) => $this->roleIsUnscoped($role));
 
@@ -166,6 +166,12 @@ class EmployeeScopeService
      * for `canManage`), so whoever sees the plan's edit controls may use them,
      * and nobody can write a plan they cannot see. Approving / rejecting is
      * separate: the approval service only lets the current-layer approver act.
+     *
+     * LAYER 1 ONLY, and that is a product decision, not an accident: testing
+     * feedback asked why a manager could not edit a subordinate's plan, and the
+     * client confirmed on 2026-11-05 that it should stay with the first
+     * approver. An L2 manager sees the plan and cannot change it. Do not widen
+     * this to every direct manager without asking again.
      */
     public function canManageIdp(User $user, string $employeeId): bool
     {
@@ -212,6 +218,96 @@ class EmployeeScopeService
     }
 
     /**
+     * The people this user MANAGES, within what they are allowed to see.
+     *
+     * "Team" used to mean everything the user's role reached, minus themselves.
+     * For an admin that is the whole company, so Team Development Plan listed
+     * 9,000 employees under a heading promising "the employees you look after"
+     * — which testing reported. A team is now the people they actually manage:
+     * their corporate direct reports, plus anyone whose approval chain starts
+     * with them.
+     *
+     * It stays INTERSECTED with the capability, so this grants nothing new — a
+     * manager still needs the team capability to see their reports. The only
+     * thing it removes is the widening: a wide role scope no longer turns the
+     * team list into a company list. The wide view lives on its own screen now,
+     * behind view_all_idp / view_all_facecard.
+     *
+     * @param  array{0: string, 1: string}  $capability  [own-record, team] permission names
+     * @param  list<string>  $alsoManaged  ids managed through another route (IDP layer-1 approvers)
+     * @return Builder<Employee>
+     */
+    public function managedQuery(User $user, array $capability, array $alsoManaged = []): Builder
+    {
+        $own = (string) $user->employee_id;
+        $notSelf = fn (array $ids) => array_values(array_filter(
+            array_unique($ids),
+            fn (string $id) => $id !== '' && $id !== $own,
+        ));
+
+        $reportees = $notSelf($this->teamIds($user));
+        // Reached through the approval chain rather than the org chart, so NOT
+        // subject to the capability: a layer-1 approver may already open and
+        // manage the plan (canManageIdp), and dropping them here would take
+        // away access they have today.
+        $extra = $notSelf($alsoManaged);
+
+        if ($reportees === [] && $extra === []) {
+            return Employee::query()->whereRaw('1 = 0');
+        }
+
+        $access = $this->accessibleQuery($user, ...$capability);
+        // No wheres means every employee (Superadmin), so the reportee list is
+        // the whole intersection on its own.
+        $unrestricted = $access->getQuery()->wheres === [];
+
+        return Employee::query()->where(function (Builder $outer) use ($reportees, $extra, $access, $unrestricted) {
+            if ($reportees !== []) {
+                $outer->orWhere(function (Builder $inner) use ($reportees, $access, $unrestricted) {
+                    $inner->whereIn('employee_id', $reportees);
+
+                    if (! $unrestricted) {
+                        $inner->addNestedWhereQuery($access->getQuery());
+                    }
+                });
+            }
+
+            if ($extra !== []) {
+                $outer->orWhereIn('employee_id', $extra);
+            }
+        });
+    }
+
+    /**
+     * Keep only the roles that belong to THIS application.
+     *
+     * The permission DB is shared and a role has no owning app, so a user may
+     * hold roles from any HCIS app. Those must not shape what this app lets them
+     * see — and three of them locally carry OUR `is_data_access` flag and a
+     * business-unit scope, evidently set through our own Roles screen before it
+     * was filtered. They grant nothing today (their permissions are another
+     * domain's, so this app reads none), but a scope on a non-data-access
+     * foreign role would otherwise become a visibility source.
+     *
+     * The id list is identical for every user and sits in the shared DB, so it
+     * is cached like the rest; {@see AccessCache::flush()} runs when a role is
+     * saved.
+     *
+     * @param  Collection<int, Role>  $roles
+     * @return Collection<int, Role>
+     */
+    private function rolesOfThisApp(Collection $roles): Collection
+    {
+        if ($roles->isEmpty()) {
+            return $roles;
+        }
+
+        $ours = AccessCache::remember('role-ids-of-this-app', fn () => Role::query()->ofThisApp()->pluck('id')->all());
+
+        return $roles->filter(fn ($role) => in_array($role->id, $ours));
+    }
+
+    /**
      * Every data-access role as {business_unit, company, location, permissions}.
      * Read from the shared permission DB (slow round trips) and identical for
      * every user, so it is cached across requests; {@see AccessCache::flush()}
@@ -222,6 +318,7 @@ class EmployeeScopeService
     private function dataAccessRoles(): array
     {
         return array_map(fn (array $role) => (object) $role, AccessCache::remember('data-access-roles', fn () => Role::query()
+            ->ofThisApp()
             ->where('is_data_access', true)
             ->with('permissions:id,name')
             ->get()

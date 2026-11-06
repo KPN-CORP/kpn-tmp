@@ -19,7 +19,7 @@ import { route } from '@/Config/route'
  */
 
 /** Shared boolean flags a nav item may be gated on. */
-export type NavFlag = 'hasTeam'
+export type NavFlag = 'hasTeam' | 'hasEmployee'
 
 /** Shared Inertia props a nav item may draw its badge count from. */
 export type NavBadge = 'pendingApprovals'
@@ -69,7 +69,7 @@ export const navigation: NavItem[] = [
         label: 'idp',
         icon: 'fa-solid fa-seedling',
         children: [
-            { label: 'idpMine', href: route('idp.mine') },
+            { label: 'idpMine', href: route('idp.mine'), requires: 'hasEmployee' },
             // One team member's plan (`/idp/{id}`) belongs to this item too.
             // Only for someone who actually has subordinates — an employee with
             // no team would reach an empty list.
@@ -77,13 +77,37 @@ export const navigation: NavItem[] = [
         ],
     },
     {
+        // Same split as the development plan: their own, and their team's.
         section: 'main',
         label: 'facecard',
         icon: 'fa-solid fa-id-card',
-        href: route('facecard.list'),
+        children: [
+            { label: 'facecardMine', href: route('facecard.mine'), requires: 'hasEmployee' },
+            // One team member's profile (`/employee/{id}`) belongs to this item
+            // too. Hidden for someone with no subordinates — they would reach
+            // an empty list.
+            { label: 'facecardTeam', href: route('facecard.list'), requires: 'hasTeam' },
+        ],
     },
 
     // --- Administration ---
+    // Everyone's data, as opposed to the My Account section's own-and-team
+    // view. Both still run through EmployeeScopeService, so a business-unit
+    // admin sees their unit rather than the company.
+    {
+        section: 'administration',
+        label: 'allIdp',
+        icon: 'fa-solid fa-list-ul',
+        href: route('idp.all'),
+        permission: 'view_all_idp',
+    },
+    {
+        section: 'administration',
+        label: 'allFacecard',
+        icon: 'fa-solid fa-address-book',
+        href: route('facecard.all'),
+        permission: 'view_all_facecard',
+    },
     {
         section: 'administration',
         label: 'masterData',

@@ -55,6 +55,8 @@ class PermissionSeeder extends Seeder
 
             // Admin
             ['name' => 'view_admin_setting', 'label' => 'View Admin Setting', 'group' => 'Admin', 'section' => 'View'],
+            ['name' => 'view_all_idp', 'label' => 'View All Employee Development Plans', 'group' => 'Admin', 'section' => 'View'],
+            ['name' => 'view_all_facecard', 'label' => 'View All Employee Facecards', 'group' => 'Admin', 'section' => 'View'],
 
             // Master Data + IDP Settings — one permission per screen, covering the
             // screen AND its writes (see MasterDataType::permission() for the

@@ -55,6 +55,12 @@ const props = defineProps<{
     /** Show the add button (and, when frozen, why it is gone). */
     canEdit: boolean
     plansEditable: boolean
+    /**
+     * The set is frozen AND this viewer is the approver holding it up. The lock
+     * then has to say so: "with an approver" reads as a dead end to the very
+     * person who can clear it.
+     */
+    awaitingYourDecision?: boolean
     /** Show the per-row edit / delete column. */
     rowsEditable: boolean
     submittingResultId: number | null
@@ -239,10 +245,10 @@ const countLabel = computed(() => {
                 <span
                     v-if="canEdit && !plansEditable"
                     class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200"
-                    :title="t.idp.stage.lockedInReview"
+                    :title="awaitingYourDecision ? t.idp.stage.lockedYoursHint : t.idp.stage.lockedInReview"
                 >
                     <i class="fa-solid fa-lock text-[10px]" />
-                    {{ t.idp.stage.locked }}
+                    {{ awaitingYourDecision ? t.idp.stage.lockedYours : t.idp.stage.locked }}
                 </span>
 
                 <button
@@ -310,7 +316,7 @@ const countLabel = computed(() => {
                 <i class="fa-regular fa-folder-open text-xl" />
             </div>
             <p class="text-sm text-slate-400">{{ t.idp.noPlans }}</p>
-            <button
+            <!-- <button
                 v-if="canEdit && model.can_add"
                 type="button"
                 class="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
@@ -318,7 +324,7 @@ const countLabel = computed(() => {
             >
                 <i class="fa-solid fa-plus" />
                 {{ t.idp.addPlan }}
-            </button>
+            </button> -->
         </div>
 
         <!-- This model's own pager: paging the 70% block leaves the others put. -->

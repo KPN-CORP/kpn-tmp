@@ -303,7 +303,7 @@ function deleteTool(tool: ReviewTool) {
                     </div>
 
                     <label class="mb-1 block text-xs font-medium text-slate-500">
-                        {{ t.idp.settings.name }}
+                        {{ t.idp.settings.reviewToolName }}
                     </label>
                     <input
                         v-model="form.value_en"
@@ -329,7 +329,7 @@ function deleteTool(tool: ReviewTool) {
                     </div>
 
                     <label class="mb-1 block text-xs font-medium text-slate-500">
-                        {{ t.idp.settings.name }}
+                        {{ t.idp.settings.reviewToolName }}
                     </label>
                     <input
                         v-model="form.value_id"

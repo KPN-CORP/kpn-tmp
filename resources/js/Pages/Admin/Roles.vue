@@ -170,6 +170,19 @@ const permissionSearch = ref('')
 
 const allPermissions = computed(() => Object.values(props.permissionGroups).flat())
 
+/**
+ * How many of the FUNCTIONAL permissions this role holds.
+ *
+ * Not `form.permissions.length`: that counts the Data Access ones too, which
+ * live on the other tab and are deliberately absent from `permissionGroups`.
+ * A role holding all 47 therefore read "46 / 38" — more selected than exist.
+ */
+const selectedPermissionCount = computed(() => {
+    const functional = new Set(allPermissions.value.map((p) => p.name))
+
+    return form.permissions.reduce((n, name) => n + (functional.has(name) ? 1 : 0), 0)
+})
+
 /** Split permissions into ordered { section, items } blocks for sub-headers. */
 function sectionsOf(perms: Perm[]): { section: string; items: Perm[] }[] {
     const map = new Map<string, Perm[]>()
@@ -482,7 +495,7 @@ function scopeChips(role: Role): string[] {
                             <label class="text-sm font-medium text-slate-700">
                                 {{ t.roles.permissions }}
                                 <span class="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-                                    {{ form.permissions.length }} / {{ allPermissions.length }} {{ t.roles.selectedCount }}
+                                    {{ selectedPermissionCount }} / {{ allPermissions.length }} {{ t.roles.selectedCount }}
                                 </span>
                             </label>
                             <div class="flex items-center gap-3 text-xs font-medium">

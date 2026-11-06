@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import Sidebar from '@/Components/Layout/Sidebar.vue'
 import Topbar from '@/Components/Layout/Topbar.vue'
+import { useLocale } from '@/Composables/useLocale'
+
+const { t } = useLocale()
 
 const sidebarOpen = ref(false)
 
@@ -26,18 +29,56 @@ const flash = computed(() => (page.props.flash ?? {}) as { success?: string | nu
 const banner = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 
+function show(type: 'success' | 'error', message: string) {
+    banner.value = { type, message }
+    clearTimeout(hideTimer)
+    // Auto-dismiss success quickly; keep errors up longer so they can be read.
+    hideTimer = setTimeout(() => (banner.value = null), type === 'error' ? 12000 : 5000)
+}
+
+/**
+ * A rejected save has to announce itself.
+ *
+ * Forms gather their errors in a summary at the top of the drawer, which on a
+ * long form is off-screen — testing reported saving and seeing nothing happen
+ * unless you scrolled back up. Inertia puts validation errors on the page for
+ * EVERY form, so watching them here covers the whole app rather than one
+ * drawer at a time, and reuses the banner the server's flash already lights.
+ */
+const errorBag = computed(() => Object.keys((page.props.errors ?? {}) as Record<string, string>))
+
+watch(errorBag, (keys) => {
+    // Deliberately NOT skipped when the same fields fail twice: pressing Save
+    // again without fixing anything is exactly when the banner is needed, and
+    // comparing against the previous keys would swallow it.
+    if (keys.length === 0) {
+        return
+    }
+
+    show('error', keys.length === 1
+        ? t.value.common.saveFailedOne
+        : t.value.common.saveFailed.replace('{n}', String(keys.length)))
+
+    // Bring the form's own summary into view as well, so the detail is where
+    // the eye goes next. Best effort: a form that marks no summary just gets
+    // the banner.
+    nextTick(() => {
+        document.querySelector('[data-error-summary]')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+})
+
 watch(
     flash,
     (value) => {
-        const next = value.error
-            ? { type: 'error' as const, message: value.error }
-            : value.success
-                ? { type: 'success' as const, message: value.success }
-                : null
-        banner.value = next
-        clearTimeout(hideTimer)
-        // Auto-dismiss success quickly; keep errors up longer so they can be read.
-        if (next) hideTimer = setTimeout(() => (banner.value = null), next.type === 'error' ? 12000 : 5000)
+        if (value.error) {
+            show('error', value.error)
+        } else if (value.success) {
+            show('success', value.success)
+        } else {
+            banner.value = null
+            clearTimeout(hideTimer)
+        }
     },
     { immediate: true, deep: true },
 )

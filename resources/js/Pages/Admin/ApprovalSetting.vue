@@ -588,6 +588,15 @@ function submitImport() {
                 <p class="text-sm text-slate-500">
                     {{ t.approval.importHint }}
                 </p>
+                <!-- Start from the real file rather than building the heading
+                     row by hand. -->
+                <a
+                    :href="route('approval.setting.template')"
+                    class="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+                >
+                    <i class="fa-solid fa-file-arrow-down text-xs" />
+                    {{ t.approval.downloadTemplate }}
+                </a>
                 <div>
                     <label class="mb-1 block text-sm font-medium text-slate-700">
                         {{ t.approval.file }}

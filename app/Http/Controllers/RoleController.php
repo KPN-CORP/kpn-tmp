@@ -28,7 +28,11 @@ class RoleController extends Controller
 
     public function index(): Response
     {
-        $roleModels = Role::with('permissions:id,name')->orderBy('name')->get();
+        // Only this app's roles. The permission DB is shared, so without this the
+        // screen lists every other HCIS app's roles as well — rows with no
+        // permissions of ours but real members, which is what made Role
+        // Management read as "mixed with another system".
+        $roleModels = Role::ofThisApp()->with('permissions:id,name')->orderBy('name')->get();
         // Data-access roles auto-apply by scope, so they carry no member list.
         $membersByRole = $this->membersByRole($roleModels->reject(fn (Role $role) => $role->is_data_access));
 
@@ -203,6 +207,8 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role): RedirectResponse
     {
+        $this->assertOurs($role);
+
         $isDefault = $this->isDefaultRole($role);
         // A role's kind (basic vs data-access) is fixed once created.
         $isData = (bool) $role->is_data_access;
@@ -233,6 +239,8 @@ class RoleController extends Controller
 
     public function destroy(Role $role): RedirectResponse
     {
+        $this->assertOurs($role);
+
         if ($this->isProtected($role)) {
             return back()->with('error', "The \"{$role->name}\" role cannot be deleted.");
         }
@@ -302,11 +310,30 @@ class RoleController extends Controller
             'company' => ['nullable', 'array'],
             'location' => ['nullable', 'array'],
             'is_data_access' => ['boolean'],
-            'permissions' => ['nullable', 'array'],
+            // At least one, because a permission of ours is what marks a role as
+            // belonging to this app (Role::scopeOfThisApp). A role saved with
+            // none would vanish from this screen the moment it was created,
+            // leaving a row only the database could reach.
+            'permissions' => ['required', 'array', 'min:1'],
             'permissions.*' => ['string', Rule::exists(Permission::class, 'name')->where('domain_id', PermissionDomain::id())],
             'members' => ['nullable', 'array'],
             'members.*' => ['string'],
+        ], [
+            'permissions.required' => 'Pick at least one permission — a role with none does nothing in this application.',
+            'permissions.min' => 'Pick at least one permission — a role with none does nothing in this application.',
         ]);
+    }
+
+    /**
+     * Refuse to touch a role that is not this app's.
+     *
+     * The route binds any row in the shared table, so without this an id typed
+     * into the URL would edit or delete another application's role even though
+     * the screen no longer lists it.
+     */
+    private function assertOurs(Role $role): void
+    {
+        abort_unless($role->belongsToThisApp(), 404);
     }
 
     /**

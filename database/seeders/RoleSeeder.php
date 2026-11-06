@@ -80,6 +80,8 @@ class RoleSeeder extends Seeder
             'manage_master_development',
             'manage_review_tools',
             'manage_matrix_grade',
+            'view_all_idp',
+            'view_all_facecard',
             'view_approval_setting',
             'input_successor_position',
             'input_competency_assessment',

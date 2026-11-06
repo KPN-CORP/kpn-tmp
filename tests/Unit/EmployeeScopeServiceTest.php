@@ -27,13 +27,27 @@ class EmployeeScopeServiceTest extends TestCase
     /**
      * @param  list<array{business_unit?: list<string>, company?: list<string>, location?: list<string>, permissions: list<string>}>  $dataRoles
      * @param  list<Role>  $roles  the user's assigned (basic) roles
+     * @param  list<int>|null  $ourRoleIds  role ids this app owns (default: all of $roles)
      */
-    private function scenario(array $dataRoles, array $roles = [], string $unit = 'Plantations', string $team = 'E200|E201'): array
-    {
+    private function scenario(
+        array $dataRoles,
+        array $roles = [],
+        string $unit = 'Plantations',
+        string $team = 'E200|E201',
+        ?array $ourRoleIds = null,
+    ): array {
         AccessCache::flush();
         AccessCache::remember('data-access-roles', fn () => array_map(fn (array $r) => $r + [
             'business_unit' => [], 'company' => [], 'location' => [],
         ], $dataRoles));
+        // Which roles belong to this app. Primed, like the list above, so the
+        // service never reaches the shared permission DB; by default every role
+        // the scenario hands the user is one of ours. Pass $ourRoleIds to make a
+        // role foreign (another HCIS app's), which must shape nothing here.
+        AccessCache::remember(
+            'role-ids-of-this-app',
+            fn () => $ourRoleIds ?? array_map(fn (Role $r) => $r->id, $roles),
+        );
 
         $user = (new User)->forceFill(['id' => 1, 'employee_id' => self::SELF]);
         $user->setRelation('roles', collect($roles));
@@ -54,9 +68,15 @@ class EmployeeScopeServiceTest extends TestCase
         return [$scope, $user];
     }
 
+    /** Roles need an id: which app a role belongs to is decided by id. */
+    private int $nextRoleId = 1;
+
     private function role(string $name, array $attributes = []): Role
     {
-        return (new Role)->forceFill(array_merge(['name' => $name, 'is_data_access' => false], $attributes));
+        return (new Role)->forceFill(array_merge(
+            ['id' => $this->nextRoleId++, 'name' => $name, 'is_data_access' => false],
+            $attributes,
+        ));
     }
 
     private function idp(EmployeeScopeService $scope, User $user): Builder
@@ -100,6 +120,10 @@ class EmployeeScopeServiceTest extends TestCase
     {
         // pm_view_idp reaches L1 and L2 reports alike; managing a plan is for
         // layer 1 only, so the "may manage" form of the query leaves the team out.
+        //
+        // Confirmed with the client on 2026-11-05, after testing feedback asked
+        // why a manager could not edit a subordinate's plan: L1 only, deliberately.
+        // Do not widen this to every direct manager without asking again.
         [$scope, $user] = $this->scenario([['permissions' => ['pm_view_idp']]]);
 
         $this->assertEqualsCanonicalizing(['E200', 'E201'], $this->idp($scope, $user)->getBindings());
@@ -151,6 +175,23 @@ class EmployeeScopeServiceTest extends TestCase
         [$scope, $user] = $this->scenario([], [$this->role('Admin')]);
 
         $this->assertStringContainsString('1 = 0', $this->idp($scope, $user)->toSql());
+    }
+
+    /**
+     * The permission DB is shared and a role carries no owning app, so a user
+     * may hold roles belonging to another HCIS app. One of those must not widen
+     * what this app shows them, however it is scoped.
+     */
+    public function test_another_apps_scoped_role_is_ignored(): void
+    {
+        $foreign = $this->role('EM - Tim Corcom', ['business_unit' => ['Cement']]);
+
+        [$scope, $user] = $this->scenario([], [$foreign], ourRoleIds: []);
+
+        $query = $this->idp($scope, $user);
+
+        $this->assertStringContainsString('1 = 0', $query->toSql());
+        $this->assertSame([], $query->getBindings());
     }
 
     public function test_the_idp_view_capabilities_are_the_ones_the_screen_uses(): void

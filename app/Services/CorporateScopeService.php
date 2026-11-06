@@ -39,19 +39,48 @@ class CorporateScopeService
      * distinct employee `job_level` values, matching how the rest of the app
      * treats "grade".
      *
+     * ORDERED NATURALLY, and that matters beyond tidiness: this list IS the
+     * corporate grade order everywhere downstream. The program form collapses
+     * adjacent grades into a range from it, so under the plain string order the
+     * database returns ("10A", "10B", "2A" ... "9B" — 10 sorts before 2) a
+     * mapping covering every grade but the lowest printed as
+     * "Grade Level 10A-9B", which reads as "only 9 to 10". Sorted naturally the
+     * same selection reads "2A-10B".
+     *
+     * strnatcasecmp compares the digits as a number, so 2A < 10A, and a value
+     * that does not fit the digits+letter shape still falls somewhere stable
+     * rather than throwing.
+     *
      * @return list<string>
      */
     public function grades(): array
     {
         return $this->once('grades', function () {
             try {
-                return Employee::whereNotNull('job_level')
-                    ->distinct()->orderBy('job_level')
-                    ->pluck('job_level')->filter()->values()->all();
+                return self::sortGrades(
+                    Employee::whereNotNull('job_level')->distinct()->pluck('job_level')->filter()->values()->all()
+                );
             } catch (\Throwable) {
                 return [];
             }
         });
+    }
+
+    /**
+     * The corporate grade order: by the number first, then the letter.
+     *
+     * strnatcasecmp compares the digits as a number, so 2A sorts before 10A
+     * where a plain string sort puts 10A first. A value that does not fit the
+     * digits+letter shape still lands somewhere stable rather than throwing.
+     *
+     * @param  list<string>  $grades
+     * @return list<string>
+     */
+    public static function sortGrades(array $grades): array
+    {
+        usort($grades, static fn (string $a, string $b) => strnatcasecmp($a, $b));
+
+        return array_values($grades);
     }
 
     /**

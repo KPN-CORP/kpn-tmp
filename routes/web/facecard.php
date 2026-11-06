@@ -14,7 +14,17 @@ use Illuminate\Support\Facades\Route;
 
 // --- List, exports and bulk PDF ---
 Route::prefix('facecard')->name('facecard.')->group(function () {
+    // My Account -> Team Facecard: the people this user manages.
     Route::get('/', [EmployeeController::class, 'index'])->name('list');
+
+    // My Account -> My Facecard: their own, with no list in between.
+    Route::get('my', [EmployeeController::class, 'mine'])->name('mine');
+
+    // Administration -> Facecard: every employee in the user's scope.
+    Route::get('all', [EmployeeController::class, 'all'])
+        ->middleware('permission:view_all_facecard')
+        ->name('all');
+
     Route::get('export', [EmployeeController::class, 'exportExcel'])->name('export');
 
     // Queued zip of every visible employee's facecard; the page polls status.

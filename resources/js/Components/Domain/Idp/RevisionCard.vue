@@ -29,12 +29,29 @@ const { t } = useLocale()
 const isPlanning = computed(() => props.item.stage === 'planning')
 const plan = computed(() => props.item.plans[0] ?? null)
 
-/** Model › competency type › competency — the same context line a result request shows. */
+/**
+ * Model › competency type › competency — the same context line a result request
+ * shows. A PLANNING revision covers the whole set, so `plans[0]` is an arbitrary
+ * member of it: naming one program there would misdescribe the request.
+ */
 const context = computed<string[]>(() =>
-    [plan.value?.development_model, plan.value?.competency_type, plan.value?.competency_name]
-        .map((part) => (part ?? '').trim())
-        .filter((part) => part !== ''),
+    isPlanning.value
+        ? []
+        : [plan.value?.development_model, plan.value?.competency_type, plan.value?.competency_name]
+            .map((part) => (part ?? '').trim())
+            .filter((part) => part !== ''),
 )
+
+/**
+ * What the request covers, so a planning card is not simply blank where a
+ * result card carries a program and a timeframe — which read in testing as
+ * "some history shows and some does not".
+ */
+const coverage = computed(() => {
+    const n = props.item.plans.length
+
+    return n === 1 ? t.value.approvalFlow.coversOne : t.value.approvalFlow.coversN.replace('{n}', String(n))
+})
 
 const headline = computed(() =>
     isPlanning.value ? t.value.approvalFlow.yourPlanRejected : (props.item.title ?? '—'),
@@ -126,7 +143,13 @@ const href = computed(() =>
                         <i class="fa-regular fa-clock text-[10px]" />
                         {{ formatDateTime(item.rejected_at) }}
                     </span>
-                    <span v-if="plan?.time_frame_end" class="inline-flex items-center gap-1">
+                    <!-- A result names its own dates; a plan set says how much
+                         it covers, since the set has no single timeframe. -->
+                    <span v-if="isPlanning" class="inline-flex items-center gap-1">
+                        <i class="fa-regular fa-rectangle-list text-[10px]" />
+                        {{ coverage }}
+                    </span>
+                    <span v-else-if="plan?.time_frame_end" class="inline-flex items-center gap-1">
                         <i class="fa-regular fa-calendar text-[10px]" />
                         {{ formatDate(plan.time_frame_start) }} → {{ formatDate(plan.time_frame_end) }}
                     </span>

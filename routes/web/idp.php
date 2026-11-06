@@ -12,7 +12,13 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::prefix('idp')->name('idp.')->group(function () {
+    // My Account -> Team Development Plan: the people this user manages.
     Route::get('/', [IdpController::class, 'index'])->name('list');
+
+    // Administration -> Development Plan: every employee in the user's scope.
+    Route::get('all', [IdpController::class, 'all'])
+        ->middleware('permission:view_all_idp')
+        ->name('all');
 
     // Queued zip of every visible employee's IDP; the page polls status.
     Route::prefix('bulk-download')->name('bulk_')->group(function () {

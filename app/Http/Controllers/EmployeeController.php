@@ -73,9 +73,42 @@ class EmployeeController extends Controller
     ) {}
 
     /**
-     * Paginated, filtered facecard list — scoped to what the user may see.
+     * Everyone's facecard — the Administration screen, behind
+     * view_all_facecard. Still scoped: a business-unit admin sees their unit,
+     * not the company.
+     */
+    public function all(Request $request): Response
+    {
+        return $this->listScreen($request, team: false);
+    }
+
+    /**
+     * The TEAM list: the facecards of the people this user manages. Their own
+     * facecard has its own page (`mine`), so the two menu items never show the
+     * same person.
      */
     public function index(Request $request): Response
+    {
+        return $this->listScreen($request, team: true);
+    }
+
+    /**
+     * The signed-in user's own facecard, opened with no list in between.
+     *
+     * A user with no employee record (a pure admin account), or one the
+     * facecard rules do not let see themselves, gets the profile's empty state
+     * rather than a 403 — the menu item is shown to everyone.
+     */
+    public function mine(Request $request): Response
+    {
+        return $this->show($request, (string) ($request->user()->employee_id ?? ''));
+    }
+
+    /**
+     * The employee list both screens render, differing only in whose facecards
+     * it covers.
+     */
+    private function listScreen(Request $request, bool $team): Response
     {
         $user = $request->user();
 
@@ -84,7 +117,9 @@ class EmployeeController extends Controller
             'employee_id', 'fullname', 'group_company', 'job_level', 'designation_name',
         ], 'fullname');
 
-        $base = $this->scope->accessibleQuery($user, ...self::FACECARD_VIEW);
+        $base = $team
+            ? $this->scope->managedQuery($user, self::FACECARD_VIEW)
+            : $this->scope->accessibleQuery($user, ...self::FACECARD_VIEW);
 
         $employees = $this->filteredQuery(clone $base, $filters)
             ->orderBy($sort['key'], $sort['dir'])
@@ -96,6 +131,9 @@ class EmployeeController extends Controller
             'employees' => $employees,
             'filters' => $filters,
             'sort' => $sort,
+            // Which of the two screens this is: the heading, the empty state
+            // and the links back to it all follow from it.
+            'team' => $team,
             // Depends on the scope, not the filters, so a search/sort/page
             // reload (`only: [...]`) skips it.
             'filterOptions' => fn () => $this->filterOptions(clone $base),

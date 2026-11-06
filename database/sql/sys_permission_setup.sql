@@ -31,6 +31,8 @@ SET @domain_id := (SELECT id FROM domains WHERE name = 'talent-management.hcis.l
 -- -----------------------------------------------------------------------------
 INSERT INTO permissions (domain_id, name, label, `group`, section, guard_name, created_at, updated_at) VALUES
     (@domain_id, 'view_admin_setting', 'View Admin Setting', 'Admin', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_all_idp', 'View All Employee Development Plans', 'Admin', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_all_facecard', 'View All Employee Facecards', 'Admin', 'View', 'web', NOW(), NOW()),
     (@domain_id, 'view_approval_setting', 'View & Manage Approval Setting', 'Admin', 'View', 'web', NOW(), NOW()),
     (@domain_id, 'ic_view_facecard', 'View Facecard', 'Data Access Permission', 'Individual Contributor', 'web', NOW(), NOW()),
     (@domain_id, 'ic_download_facecard', 'Download Facecard', 'Data Access Permission', 'Individual Contributor', 'web', NOW(), NOW()),
@@ -94,7 +96,7 @@ ON DUPLICATE KEY UPDATE id = id;  -- existing shared role: leave it as it is
 -- role -> permissions: this domain's permissions, roles matched by name
 -- (case-insensitive, so 'Superadmin' finds 'superadmin')
 
--- Superadmin (46)
+-- Superadmin (48)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Superadmin';  -- every permission of this domain
@@ -142,12 +144,14 @@ WHERE p.domain_id = @domain_id AND r.name = 'Employee (Self-Service)'
     'pm_download_idp'
   );
 
--- Admin (37)
+-- Admin (39)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Admin'
   AND p.name IN (
     'view_admin_setting',
+    'view_all_idp',
+    'view_all_facecard',
     'view_approval_setting',
     'input_successor_position',
     'input_competency_assessment',

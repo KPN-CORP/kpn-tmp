@@ -6,7 +6,7 @@ export default {
 
     nav: {
         // Section headings
-        main: 'Main',
+        main: 'My Account',
         administration: 'Administration',
 
         // Items
@@ -15,6 +15,11 @@ export default {
         idp: 'Development Plan',
         idpMine: 'My Development Plan',
         idpTeam: 'Team Development Plan',
+        facecardMine: 'My Facecard',
+        facecardTeam: 'Team Facecard',
+        // Administration — everyone's data, not just own-and-team.
+        allIdp: 'Development Plan',
+        allFacecard: 'Facecard',
         approvals: 'Task Box',
         report: 'Report',
         importCenter: 'Import Center',
@@ -127,6 +132,7 @@ export default {
     facecard: {
         title: 'Facecard',
         subtitle: 'Browse employees you have access to',
+        teamSubtitle: 'Facecards of the employees you look after',
         searchPlaceholder: 'Search name or ID…',
         allBusinessUnits: 'All business units',
         allJobLevels: 'All job levels',
@@ -244,6 +250,7 @@ export default {
         fromAssessmentLocked: 'Set by a competency assessment and approved automatically. It cannot be edited or deleted; only its result is filed.',
         title: 'Team Development Plan',
         subtitle: 'Development plans of the employees you look after',
+        allSubtitle: 'Development plans of every employee you have access to',
         mineTitle: 'My Development Plan',
         mineSubtitle: 'Your own development plan, its approval and your results',
         mineUnavailableTitle: 'No personal development plan',
@@ -358,6 +365,8 @@ export default {
             notApprovedYet: 'Not approved yet',
             locked: 'Locked',
             lockedInReview: 'The plan is with an approver, so it cannot be changed until they decide.',
+            lockedYours: 'Locked — your decision',
+            lockedYoursHint: 'The plan is frozen while it waits for you. Approve or reject it at the bottom of this page; rejecting hands it back to the owner so it can be changed.',
             noPackage: 'No active cycle',
             // The one line under the tracker: what is happening and why
             hintNoPackage: 'There is no active model, so a plan cannot be submitted yet.',
@@ -478,6 +487,7 @@ export default {
             durationMonths: 'months',
             endBeforeStart: 'The end date is before the start date.',
             stillNeeded: 'Still needed:',
+            neededToSubmit: 'Needed to submit (a draft saves without them):',
             errorSummary: 'Please fix the following before saving:',
             discardMessage: 'This plan has unsaved changes. Closing now will lose them.',
             cancel: 'Cancel',
@@ -536,6 +546,8 @@ export default {
             competencySubtitle: 'Competencies and the proficiency levels they are assessed at',
             backToList: 'Back to list',
             competencyName: 'Competency Name',
+            competencyTypeName: 'Competency Type Name',
+            reviewToolName: 'Review Tool Name',
             subCompetencies: 'Sub Competency',
             subCompetencyName: 'Sub Competency Name',
             addSubCompetency: 'Add sub competency',
@@ -845,6 +857,7 @@ export default {
         noHistory: 'No change history yet.',
         // Import
         import: 'Import Layer',
+        downloadTemplate: 'Download template',
         importHint: 'Upload an .xlsx/.csv with columns: NIK, Layer 1, Layer 2, … (each an employee NIK).',
         file: 'File',
     },
@@ -862,6 +875,7 @@ export default {
         approve: 'Approve',
         reject: 'Reject',
         viewChain: 'View chain',
+        chain: 'Approval chain',
         // Chain detail
         noApprovers: 'No approval superiors configured for this employee.',
         needsYourApproval: 'Needs your approval',
@@ -937,6 +951,8 @@ export default {
         outcomePending: 'Still with layer',
         outcomeMoving: 'Still in the chain',
         planGone: 'The programs this request covered are no longer in the plan.',
+        coversOne: 'Covers 1 program',
+        coversN: 'Covers {n} programs',
         liveCopy: 'Submitted before submissions were saved, so this shows the plan as it reads now — not necessarily what was decided on.',
         comparePrevious: 'Compared with the previous submission',
         previousSubmitted: 'Previous submission',
@@ -1216,6 +1232,12 @@ export default {
 
     common: {
         search: 'Search',
+        andMore: '+{n} more',
+        showFewer: 'Show fewer',
+        // Raised as a banner when a save is rejected, wherever the form's own
+        // error summary happens to be scrolled to.
+        saveFailedOne: 'Could not save: one field needs fixing.',
+        saveFailed: 'Could not save: {n} fields need fixing.',
         empty: 'Nothing to show yet',
         loading: 'Loading…',
 

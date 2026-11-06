@@ -63,6 +63,10 @@ class HandleInertiaRequests extends Middleware
                 // Whether they have subordinates at all - what decides if the
                 // Team Development Plan menu item is worth showing.
                 'has_team' => fn () => $this->hasTeam($user),
+                // Whether they have a corporate record at all. A pure admin
+                // account has none, so "My Development Plan" / "My Facecard"
+                // would only lead to a 403 - the menu hides them instead.
+                'has_employee' => fn () => filled($user?->employee_id),
             ],
 
             // Drives permission-gated menu items in useNavigation(). Lazy, so a

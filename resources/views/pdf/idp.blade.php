@@ -79,6 +79,10 @@
              font-size: 9px; text-transform: uppercase; color: #6b7280; }
         td { border: 1px solid #e5e7eb; padding: 5px; vertical-align: top; }
         .muted { color: #9ca3af; }
+        /* An evidence link is one long unspaced string. Without this it runs
+           past the cell and is cut off by the page edge, which is how a
+           perfectly good Google Sheets URL reached an approver unreadable. */
+        .break { word-wrap: break-word; word-break: break-all; }
         .state { font-size: 9px; text-transform: uppercase; letter-spacing: .03em; }
         .ok { color: #047857; }
         .wait { color: #b45309; }
@@ -145,6 +149,11 @@
                         <td>{{ $fmt($plan['time_frame_start']) }} –<br>{{ $fmt($plan['time_frame_end']) }}</td>
                         <td class="state {{ ($stage['planning_approved'] ?? false) ? 'ok' : 'wait' }}">
                             {{ ($stage['planning_approved'] ?? false) ? 'Approved' : 'Not approved' }}
+                            {{-- When it was signed off, so this column reads like the
+                                 result one beside it rather than a bare "APPROVED". --}}
+                            @if($stage['planning_approved_at'] ?? null)
+                                <br>{{ $fmt($stage['planning_approved_at']) }}
+                            @endif
                         </td>
                         <td>
                             <span class="state {{ $resultState === 'approved' ? 'ok' : ($resultState === 'rejected' ? 'bad' : 'wait') }}">
@@ -157,7 +166,7 @@
                                 <br><strong>{{ $achieved($plan) }}</strong>
                             @endif
                             @if($plan['result_evidence'])
-                                <br><span class="muted">{{ $plan['result_evidence'] }}</span>
+                                <br><span class="muted break">{{ $plan['result_evidence'] }}</span>
                             @endif
                         </td>
                     </tr>

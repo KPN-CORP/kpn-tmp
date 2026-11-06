@@ -9,7 +9,7 @@ const id: LocaleMessages = {
     },
 
     nav: {
-        main: 'Utama',
+        main: 'Akun Saya',
         administration: 'Administrasi',
 
         dashboard: 'Dasbor',
@@ -17,6 +17,11 @@ const id: LocaleMessages = {
         idp: 'Rencana Pengembangan',
         idpMine: 'Rencana Pengembangan Saya',
         idpTeam: 'Rencana Pengembangan Tim',
+        facecardMine: 'Facecard Saya',
+        facecardTeam: 'Facecard Tim',
+        // Administrasi — data seluruh karyawan, bukan hanya diri dan tim.
+        allIdp: 'Rencana Pengembangan',
+        allFacecard: 'Facecard',
         approvals: 'Task Box',
         report: 'Laporan',
         importCenter: 'Pusat Impor',
@@ -129,6 +134,7 @@ const id: LocaleMessages = {
     facecard: {
         title: 'Facecard',
         subtitle: 'Jelajahi karyawan yang dapat Anda akses',
+        teamSubtitle: 'Facecard karyawan yang Anda bawahi',
         searchPlaceholder: 'Cari nama atau ID…',
         allBusinessUnits: 'Semua unit bisnis',
         allJobLevels: 'Semua level jabatan',
@@ -246,6 +252,7 @@ const id: LocaleMessages = {
         fromAssessmentLocked: 'Ditetapkan oleh penilaian kompetensi dan disetujui otomatis. Tidak dapat diubah atau dihapus; hanya hasilnya yang diisi.',
         title: 'Rencana Pengembangan Tim',
         subtitle: 'Rencana pengembangan karyawan yang Anda kelola',
+        allSubtitle: 'Rencana pengembangan seluruh karyawan yang dapat Anda akses',
         mineTitle: 'Rencana Pengembangan Saya',
         mineSubtitle: 'Rencana pengembangan Anda sendiri, persetujuannya, dan hasil Anda',
         mineUnavailableTitle: 'Tidak ada rencana pengembangan pribadi',
@@ -359,6 +366,8 @@ const id: LocaleMessages = {
             notApprovedYet: 'Belum disetujui',
             locked: 'Terkunci',
             lockedInReview: 'Rencana sedang berada di penyetuju, sehingga belum dapat diubah sampai ada keputusan.',
+            lockedYours: 'Terkunci — menunggu keputusan Anda',
+            lockedYoursHint: 'Rencana terkunci karena menunggu keputusan Anda. Setujui atau tolak di bagian bawah halaman ini; menolak akan mengembalikannya ke pemilik agar dapat diubah.',
             noPackage: 'Tidak ada siklus aktif',
             // Satu baris penjelas di bawah pelacak
             hintNoPackage: 'Belum ada model yang aktif, sehingga rencana belum dapat diajukan.',
@@ -479,6 +488,7 @@ const id: LocaleMessages = {
             durationMonths: 'bulan',
             endBeforeStart: 'Tanggal selesai mendahului tanggal mulai.',
             stillNeeded: 'Masih perlu diisi:',
+            neededToSubmit: 'Perlu diisi untuk mengirim (draf tetap bisa disimpan tanpa ini):',
             errorSummary: 'Perbaiki hal berikut sebelum menyimpan:',
             discardMessage: 'Rencana ini memiliki perubahan yang belum disimpan. Menutup sekarang akan menghilangkannya.',
             cancel: 'Batal',
@@ -534,6 +544,8 @@ const id: LocaleMessages = {
             competencySubtitle: 'Kompetensi dan tingkat kemahiran yang dinilai',
             backToList: 'Kembali ke daftar',
             competencyName: 'Nama Kompetensi',
+            competencyTypeName: 'Nama Tipe Kompetensi',
+            reviewToolName: 'Nama Alat Review',
             subCompetencies: 'Sub Kompetensi',
             subCompetencyName: 'Nama Sub Kompetensi',
             addSubCompetency: 'Tambah sub kompetensi',
@@ -841,6 +853,7 @@ const id: LocaleMessages = {
         noHistory: 'Belum ada riwayat perubahan.',
         // Import
         import: 'Impor Lapisan',
+        downloadTemplate: 'Unduh templat',
         importHint: 'Unggah .xlsx/.csv dengan kolom: NIK, Layer 1, Layer 2, … (masing-masing NIK karyawan).',
         file: 'Berkas',
     },
@@ -856,6 +869,7 @@ const id: LocaleMessages = {
         approve: 'Setujui',
         reject: 'Tolak',
         viewChain: 'Lihat alur',
+        chain: 'Alur persetujuan',
         noApprovers: 'Belum ada atasan penyetuju untuk karyawan ini.',
         needsYourApproval: 'Butuh persetujuan Anda',
         pending: 'Menunggu',
@@ -928,6 +942,8 @@ const id: LocaleMessages = {
         outcomePending: 'Masih di layer',
         outcomeMoving: 'Masih dalam alur',
         planGone: 'Program yang tercakup dalam permintaan ini sudah tidak ada di rencana.',
+        coversOne: 'Mencakup 1 program',
+        coversN: 'Mencakup {n} program',
         liveCopy: 'Diajukan sebelum pengajuan disimpan, sehingga yang tampil adalah rencana saat ini — belum tentu yang diputuskan.',
         comparePrevious: 'Dibandingkan dengan pengajuan sebelumnya',
         previousSubmitted: 'Pengajuan sebelumnya',
@@ -1207,6 +1223,12 @@ const id: LocaleMessages = {
 
     common: {
         search: 'Cari',
+        andMore: '+{n} lainnya',
+        showFewer: 'Tampilkan lebih sedikit',
+        // Ditampilkan sebagai banner saat penyimpanan ditolak, di mana pun
+        // ringkasan kesalahan formulir sedang berada.
+        saveFailedOne: 'Gagal menyimpan: ada 1 isian yang perlu diperbaiki.',
+        saveFailed: 'Gagal menyimpan: ada {n} isian yang perlu diperbaiki.',
         empty: 'Belum ada data',
         loading: 'Memuat…',
 

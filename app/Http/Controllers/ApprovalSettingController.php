@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\Templates\ApprovalLayerTemplateExport;
 use App\Http\Controllers\Concerns\ReadsPerPage;
 use App\Http\Controllers\Concerns\ReadsSort;
 use App\Http\Requests\UpdateApprovalSuperiorRequest;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Approval Layers — per-employee superior chains (an ordered, variable-length
@@ -231,6 +233,17 @@ class ApprovalSettingController extends Controller
             ->get(['employee_id', 'fullname', 'designation_name', 'group_company']);
 
         return response()->json($employees);
+    }
+
+    /**
+     * The starter workbook for the layer import.
+     *
+     * The drawer described the columns and then offered nothing to start
+     * from, so every file was built from scratch.
+     */
+    public function template(): BinaryFileResponse
+    {
+        return Excel::download(app(ApprovalLayerTemplateExport::class), 'approval_layer_import_template.xlsx');
     }
 
     public function import(Request $request): RedirectResponse

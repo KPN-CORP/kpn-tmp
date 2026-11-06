@@ -28,9 +28,17 @@ class SubmitIdpResultRequest extends FormRequest
     {
         $start = $this->plan()?->time_frame_start?->toDateString();
 
+        // A DRAFT is work in progress: it may be saved half-filled, which is the
+        // whole point of parking it. Only SUBMITTING hands the program to an
+        // approver, and that still needs all three. Whatever IS filled in is
+        // held to the same format rules either way, so a draft can never store
+        // a date before the program started or an evidence value nobody can
+        // open.
+        $required = $this->shouldSubmit() ? 'required' : 'nullable';
+
         return [
             'realization_date' => array_filter([
-                'required',
+                $required,
                 'date',
                 $start ? 'after_or_equal:'.$start : null,
             ]),
@@ -38,12 +46,12 @@ class SubmitIdpResultRequest extends FormRequest
             // the same reason the target is: a result with no number cannot be
             // judged against the target it was filed for. The column stays
             // nullable because the results filed before this have none.
-            'achievement' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'achievement' => [$required, 'numeric', 'min:0', 'max:9999999999'],
             // Evidence has to be something an approver can OPEN and check: a web
             // link, or a path on the office network (a shared folder). A
             // sentence describing the evidence is not evidence.
             'result_evidence' => [
-                'required',
+                $required,
                 'string',
                 'max:1000',
                 function (string $attribute, mixed $value, \Closure $fail): void {
@@ -122,7 +130,10 @@ class SubmitIdpResultRequest extends FormRequest
             }
         }
 
-        $this->merge(['result_evidence' => $evidence]);
+        // Null rather than '' so `nullable` actually skips the link rule on a
+        // draft saved without evidence; `required` still reports a missing one
+        // on submit, since it rejects null just as it rejected ''.
+        $this->merge(['result_evidence' => $evidence === '' ? null : $evidence]);
     }
 
     /**

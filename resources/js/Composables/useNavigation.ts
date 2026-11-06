@@ -36,8 +36,11 @@ export function useNavigation() {
         const can = (permission?: string) => !permission || permissions.includes(permission)
 
         // Gates that are a fact about the user rather than a permission.
-        const auth = page.props.auth as { has_team?: boolean } | undefined
-        const flags: Record<NavFlag, boolean> = { hasTeam: auth?.has_team === true }
+        const auth = page.props.auth as { has_team?: boolean; has_employee?: boolean } | undefined
+        const flags: Record<NavFlag, boolean> = {
+            hasTeam: auth?.has_team === true,
+            hasEmployee: auth?.has_employee === true,
+        }
         const has = (flag?: NavFlag) => !flag || flags[flag]
 
         const shown = (item: { permission?: string; requires?: NavFlag }) =>

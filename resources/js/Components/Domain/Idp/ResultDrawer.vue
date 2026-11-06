@@ -118,6 +118,18 @@ const complete = computed(
     () => !!form.realization_date && form.achievement !== '' && evidenceIsUrl.value,
 )
 
+/**
+ * A draft only has to carry SOMETHING — parking half-filled work is what it is
+ * for, so it must not wait on the same three fields as a submission. Evidence
+ * that has been typed but is not openable still blocks it: the server rejects
+ * it either way, and a draft that silently drops it would be worse.
+ */
+const anythingFilled = computed(
+    () => !!form.realization_date || form.achievement !== '' || form.result_evidence.trim() !== '',
+)
+
+const canSaveDraft = computed(() => anythingFilled.value && !evidenceInvalid.value)
+
 /** Named in the footer, so a disabled button says what it is waiting on. */
 const missing = computed(() => {
     const out: string[] = []
@@ -327,11 +339,12 @@ function send(forApproval: boolean) {
 
         <template #footer>
             <!-- Say what a disabled button is waiting on, rather than leaving it
-                 greyed out with no reason. -->
+                 greyed out with no reason. This list gates SUBMITTING only — a
+                 draft saves with whatever is filled in — so it says so. -->
             <p v-if="missing.length" class="mr-auto hidden items-center gap-2 text-xs text-slate-500 sm:flex">
                 <i class="fa-solid fa-circle-info text-[10px] text-slate-400" />
                 <span>
-                    {{ t.idp.form.stillNeeded }}
+                    {{ t.idp.form.neededToSubmit }}
                     <span class="font-medium text-slate-600">{{ missing.join(', ') }}</span>
                 </span>
             </p>
@@ -344,7 +357,7 @@ function send(forApproval: boolean) {
             </button>
             <button
                 type="button"
-                :disabled="form.processing || !complete"
+                :disabled="form.processing || !canSaveDraft"
                 class="rounded-md border border-border px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
                 @click="send(false)"
             >

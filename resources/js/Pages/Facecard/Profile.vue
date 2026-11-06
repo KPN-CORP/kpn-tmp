@@ -10,6 +10,7 @@ import InternalMovementSection from '@/Components/Domain/InternalMovementSection
 import IdpPanel from '@/Components/Domain/IdpPanel.vue'
 import ClientTable, { type Column } from '@/Components/Domain/ClientTable.vue'
 import SearchableSelect from '@/Components/UI/SearchableSelect.vue'
+import { usePermission } from '@/Composables/usePermission'
 import { useLocale } from '@/Composables/useLocale'
 import { seedForm, useUnsavedGuard } from '@/Composables/useUnsavedGuard'
 import { formatDate as fmtDate, formatDateTime } from '@/Composables/useDate'
@@ -17,6 +18,13 @@ import { route } from '@/Config/route'
 import type { AssessmentPlanOptions, DevelopmentModelView, IdpOptions, PlanningState, ProgramOption, StageProgress } from '@/types/idp'
 
 const { t } = useLocale()
+const { can } = usePermission()
+
+/**
+ * Back to whichever list they came from — the company-wide one for an admin,
+ * otherwise their team's.
+ */
+const backHref = computed(() => (can('view_all_facecard') ? route('facecard.all') : route('facecard.list')))
 
 interface Employee {
     employee_id: string
@@ -284,7 +292,7 @@ function deletePhoto() {
     <AppLayout>
         <!-- Back -->
         <div class="mb-4">
-            <Link :href="route('facecard.list')" class="text-sm font-medium text-primary hover:underline">
+            <Link :href="backHref" class="text-sm font-medium text-primary hover:underline">
                 &laquo; {{ t.facecard.profile.back }}
             </Link>
         </div>

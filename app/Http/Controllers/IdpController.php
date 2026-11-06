@@ -59,11 +59,30 @@ class IdpController extends Controller
     ) {}
 
     /**
-     * The team list — every employee this user may see EXCEPT themselves; each
-     * row links to its IDP manage screen. The user's own plan has its own page
-     * (`mine`), so the two menus never show the same person.
+     * Everyone's development plan — the Administration screen, behind
+     * view_all_idp. Still scoped: a business-unit admin sees their unit, not
+     * the company.
+     */
+    public function all(Request $request): Response
+    {
+        return $this->listScreen($request, team: false);
+    }
+
+    /**
+     * The TEAM list: the people this user manages, each row linking to its IDP
+     * manage screen. Their own plan has its own page (`mine`), so the two menu
+     * items never show the same person.
      */
     public function index(Request $request): Response
+    {
+        return $this->listScreen($request, team: true);
+    }
+
+    /**
+     * The employee list both screens render, differing only in whose plans it
+     * covers.
+     */
+    private function listScreen(Request $request, bool $team): Response
     {
         $user = $request->user();
 
@@ -72,7 +91,9 @@ class IdpController extends Controller
             'employee_id', 'fullname', 'group_company', 'job_level', 'designation_name',
         ], 'fullname');
 
-        $base = $this->teamQuery($user, self::IDP_VIEW);
+        $base = $team
+            ? $this->teamQuery($user, self::IDP_VIEW)
+            : $this->scope->accessibleQuery($user, ...self::IDP_VIEW);
 
         // The list reports on the ACTIVE cycle, the only one a plan can still
         // be written in. There is no picker, here or on the manage screen.
@@ -94,6 +115,9 @@ class IdpController extends Controller
             'employees' => $employees,
             'filters' => $filters,
             'sort' => $sort,
+            // Which of the two screens this is: the heading, the empty state
+            // and the links back to it all follow from it.
+            'team' => $team,
             // Depends on the scope, not the filters, so a search/sort/page
             // reload (`only: [...]`) skips it.
             'filterOptions' => fn () => $this->filterOptions(clone $base),
@@ -128,30 +152,29 @@ class IdpController extends Controller
     }
 
     /**
-     * Everyone the user may see for a capability, minus the user themselves —
-     * what "team" means on the list and its bulk download.
+     * The people this user MANAGES — what "team" means on the team list and its
+     * bulk download.
+     *
+     * It used to be "everyone the role reaches, minus themselves", which for an
+     * admin was the whole company under a heading promising their own reports.
+     * Everyone's plans now have their own Administration screen, so this is the
+     * org chart: direct reports, plus anyone whose approval chain starts with
+     * this user (layer-1 approvers may already manage those plans — see
+     * canManageIdp — so they belong on the list that links to them).
+     *
+     * Layer-1 reports only count for VIEWING. A download stays with the
+     * data-access permissions, which is why the capability decides whether they
+     * are added.
      *
      * @param  array{0: string, 1: string}  $capability
      */
     private function teamQuery(User $user, array $capability): Builder
     {
-        $access = $this->scope->accessibleQuery($user, ...$capability);
-
-        // Layer-1 reports join the team for viewing and managing plans — the
-        // same rule as canManageIdp(). Not for downloads, which stay with the
-        // data-access permissions. An unrestricted query (Superadmin) already
-        // holds everyone, so there is nothing to add.
         $layerOne = $capability === self::IDP_VIEW && filled($user->employee_id)
             ? $this->chain->layerOneReports((string) $user->employee_id)
             : [];
 
-        $query = $layerOne && $access->getQuery()->wheres
-            ? Employee::query()->where(fn (Builder $q) => $q
-                ->addNestedWhereQuery($access->getQuery())
-                ->orWhereIn('employee_id', $layerOne))
-            : $access;
-
-        return $query->when($user->employee_id, fn ($q, $own) => $q->where('employee_id', '!=', $own));
+        return $this->scope->managedQuery($user, $capability, $layerOne);
     }
 
     /**

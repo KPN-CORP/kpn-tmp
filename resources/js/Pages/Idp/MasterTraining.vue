@@ -17,6 +17,7 @@ import FormSection from '@/Components/UI/FormSection.vue'
 import MultiSelect from '@/Components/UI/MultiSelect.vue'
 import ClientTable, { type Column } from '@/Components/Domain/ClientTable.vue'
 import ProficiencyLevelCell from '@/Components/Domain/ProficiencyLevelCell.vue'
+import ChipList from '@/Components/UI/ChipList.vue'
 import { useLocale } from '@/Composables/useLocale'
 import { useActiveStateToggle } from '@/Composables/useActiveStateToggle'
 import { seedForm, useUnsavedGuard } from '@/Composables/useUnsavedGuard'
@@ -1045,30 +1046,18 @@ function deleteTraining(item: Training) {
                     </template>
 
                     <template #cell-business_units="{ row }">
-                        <div v-if="row.business_units?.length" class="flex flex-wrap gap-1">
-                            <span
-                                v-for="(unit, i) in row.business_units"
-                                :key="i"
-                                class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
-                            >
-                                {{ unit }}
-                            </span>
-                        </div>
-                        <span v-else class="text-xs italic text-slate-300">&#8212;</span>
+                        <ChipList :items="row.business_units ?? []" />
                     </template>
 
+                    <!-- A training can be offered at every site of a business
+                         unit, so these are capped; the rest are one click away. -->
                     <template #cell-work_locations="{ row }">
-                        <div v-if="row.work_locations?.length" class="flex flex-wrap gap-1">
-                            <span
-                                v-for="(location, i) in row.work_locations"
-                                :key="i"
-                                class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-600"
-                            >
-                                <i class="fa-solid fa-location-dot text-[9px]" />
-                                {{ location }}
-                            </span>
-                        </div>
-                        <span v-else class="text-xs italic text-slate-300">&#8212;</span>
+                        <ChipList
+                            :items="row.work_locations ?? []"
+                            :limit="4"
+                            icon="fa-solid fa-location-dot"
+                            chip-class="bg-sky-50 text-sky-600"
+                        />
                     </template>
 
                     <!-- Status over the row actions: both act on the training,

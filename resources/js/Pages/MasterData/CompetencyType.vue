@@ -387,7 +387,7 @@ const typeColumns = computed<Column[]>(() => [
                     <div class="space-y-3">
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-500">
-                                {{ t.idp.settings.name }}
+                                {{ t.idp.settings.competencyTypeName }}
                             </label>
                             <input
                                 v-model="masterForm.value_en"
@@ -439,7 +439,7 @@ const typeColumns = computed<Column[]>(() => [
                     <div class="space-y-3">
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-500">
-                                {{ t.idp.settings.name }}
+                                {{ t.idp.settings.competencyTypeName }}
                             </label>
                             <input
                                 v-model="masterForm.value_id"

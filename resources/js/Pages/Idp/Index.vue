@@ -33,6 +33,8 @@ interface EmployeeRow {
 }
 
 const props = defineProps<{
+    /** True on My Account > Team, false on the Administration-wide screen. */
+    team: boolean
     employees: Paginator<EmployeeRow>
     filters: {
         search: string
@@ -207,12 +209,12 @@ function startBulkDownload() {
 </script>
 
 <template>
-    <Head :title="t.idp.title" />
+    <Head :title="team ? t.idp.title : t.nav.allIdp" />
 
     <AppLayout>
         <PageHeader
-            :title="t.idp.title"
-            :subtitle="t.idp.subtitle"
+            :title="team ? t.idp.title : t.nav.allIdp"
+            :subtitle="team ? t.idp.subtitle : t.idp.allSubtitle"
         >
             <template #actions>
                 <button

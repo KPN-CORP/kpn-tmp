@@ -1048,6 +1048,7 @@ defineExpose({ openUpload })
                 :uom-labels="uomLabels"
                 :can-edit="canEdit"
                 :plans-editable="planning.plans_editable"
+                :awaiting-your-decision="signOffMode === 'decide'"
                 :rows-editable="canEdit || hasAssessmentActions"
                 :submitting-result-id="submittingResultId"
                 :focus-plan-id="focusPlanId"
@@ -1142,7 +1143,7 @@ defineExpose({ openUpload })
                 <!-- Everything that failed validation, gathered at the top: the
                      fields themselves are spread down a scrolling drawer, so a
                      rejected save used to look like nothing happened. -->
-                <div v-if="errorList.length" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                <div v-if="errorList.length" data-error-summary class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
                     <p class="flex items-center gap-2 text-sm font-semibold text-red-800">
                         <i class="fa-solid fa-circle-exclamation text-xs" />
                         {{ t.idp.form.errorSummary }}

@@ -38,6 +38,7 @@ Route::middleware('permission:view_approval_setting')
         Route::get('/', [ApprovalSettingController::class, 'index'])->name('index');
         Route::get('employees', [ApprovalSettingController::class, 'searchEmployees'])->name('employees');
         Route::post('import', [ApprovalSettingController::class, 'import'])->name('import');
+        Route::get('import/template', [ApprovalSettingController::class, 'template'])->name('template');
         Route::get('{employeeId}/history', [ApprovalSettingController::class, 'history'])->name('history');
         Route::put('{employeeId}', [ApprovalSettingController::class, 'update'])->name('update');
     });

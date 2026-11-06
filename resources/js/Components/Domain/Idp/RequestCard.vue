@@ -15,6 +15,7 @@
  * nothing of that kind, so it does not expand at all.
  */
 import { computed } from 'vue'
+import ApprovalChain from '@/Components/Domain/Idp/ApprovalChain.vue'
 import EvidenceLink from '@/Components/Domain/Idp/EvidenceLink.vue'
 import { Link } from '@inertiajs/vue3'
 
@@ -177,7 +178,14 @@ const canAct = computed(() => !props.history && !!props.item.can_act)
  * Whether there is anything behind the header. Mirrored by the Inbox's
  * "expand all", which only counts cards that open.
  */
-const expandable = computed(() => !!props.history || !!props.item.previous)
+const expandable = computed(() => !!props.history || !!props.item.previous || !!chain.value)
+
+/**
+ * The chain this request is walking. An approver has to know who signed before
+ * them — the header only names their own layer ("Layer 2/2"), which was read in
+ * testing as "I cannot tell who I approve after".
+ */
+const chain = computed(() => props.item.chain ?? null)
 
 function toggle() {
     if (expandable.value) {
@@ -414,6 +422,19 @@ const outcome = computed<{ label: string; tone: Tone }>(() => {
                 <i class="fa-solid fa-circle-info mt-0.5 text-slate-400" />
                 {{ t.approvalFlow.liveCopy }}
             </p>
+
+            <!--
+                Where the request sits: who has signed, who is holding it and
+                who comes after. The header gives only the viewer's own layer,
+                which does not answer "who do I approve after".
+            -->
+            <section v-if="chain" class="border-b border-border px-5 py-4">
+                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <i class="fa-solid fa-list-ol mr-1" />
+                    {{ t.approvalFlow.chain }}
+                </p>
+                <ApprovalChain :approval="chain" compact />
+            </section>
 
             <!--
                 What this round is measured against: the one before it — how it
