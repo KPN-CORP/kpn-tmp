@@ -20,6 +20,7 @@ const id: LocaleMessages = {
         facecardMine: 'Facecard Saya',
         facecardTeam: 'Facecard Tim',
         // Administrasi — data seluruh karyawan, bukan hanya diri dan tim.
+        employeeData: 'Data Karyawan',
         allIdp: 'Rencana Pengembangan',
         allFacecard: 'Facecard',
         approvals: 'Task Box',
@@ -153,6 +154,7 @@ const id: LocaleMessages = {
             businessUnit: 'Unit Bisnis',
             jobLevel: 'Level Jabatan',
             designation: 'Posisi',
+            priorityDev: 'Prioritas Pengembangan',
         },
         profile: {
             title: 'Profil Karyawan',
@@ -409,7 +411,7 @@ const id: LocaleMessages = {
             editWithdrawsApproval: 'Rencana ini sudah disetujui. Menyimpan perubahan akan membatalkan persetujuan SELURUH rencana — semua program kembali menjadi Belum disetujui dan rencana harus diajukan untuk disetujui lagi.',
             addWithdrawsApproval: 'Rencana ini sudah disetujui. Menambah program akan membatalkan persetujuan SELURUH rencana — semua program kembali menjadi Belum disetujui dan rencana harus diajukan untuk disetujui lagi.',
             deleteWithdrawsApproval: 'Rencana ini sudah disetujui. Menghapus program akan membatalkan persetujuan seluruh rencana, yang kemudian harus diajukan untuk disetujui lagi.',
-            resultComesLater: 'Tanggal realisasi dan bukti hasil diisi belakangan, per program, setelah rencana disetujui.',
+            resultComesLater: 'Tahap ini hanya perencanaan — hasil diisi setelah rencana disetujui.',
         },
         result: {
             title: 'Isi hasil',
@@ -795,6 +797,8 @@ const id: LocaleMessages = {
         emptyData: 'Belum ada peran akses data.',
         dataScopeHint: 'Akses data ini berlaku untuk pengguna dalam cakupan di atas. Kosongkan untuk berlaku ke semua pengguna.',
         dataAccessPermission: 'Izin Akses Data',
+        facecardItems: 'Item Facecard',
+        facecardItemsHint: 'Bagian facecard yang boleh dilihat peran ini. Item yang tidak dicentang disembunyikan di mana pun — profil, PDF, dan ekspor massal. Izin ini sama dengan grup Facecard di tab Permissions.',
         dataAccessHint: 'Individual Contributor memberi akses ke data milik sendiri; People Manager memberi akses ke bawahan langsungnya.',
         searchUsers: 'Cari pengguna…',
         permissions: 'Izin',
@@ -884,6 +888,7 @@ const id: LocaleMessages = {
         confirmApprove: 'Konfirmasi persetujuan',
         confirmReject: 'Konfirmasi penolakan',
         cancel: 'Batal',
+        close: 'Tutup',
         awaitingDecision: 'Menunggu keputusan',
         willReview: 'Akan meninjau',
         approveFinalHint: 'Ini lapisan terakhir — menyetujui akan menuntaskan pengajuan.',
@@ -970,7 +975,9 @@ const id: LocaleMessages = {
         file: 'Berkas',
         dropHint: 'Seret & lepas berkas di sini, atau klik untuk memilih',
         acceptedFormats: 'PDF, DOC, DOCX, PPT, PPTX',
+        view: 'Lihat',
         download: 'Unduh',
+        close: 'Tutup',
         empty: 'Belum ada panduan pengguna.',
         confirmDelete: 'Hapus panduan ini?',
         cancel: 'Batal',
@@ -1250,6 +1257,7 @@ const id: LocaleMessages = {
         discardMessage: 'Formulir ini memiliki perubahan yang belum disimpan. Menutup sekarang akan menghilangkannya.',
         discardConfirm: 'Buang',
         keepEditing: 'Lanjut mengedit',
+        saveAsDraft: 'Simpan draf',
     },
 }
 

@@ -212,7 +212,11 @@ class SingleEmployeeDevelopmentPlanImport implements ToCollection, WithHeadingRo
             return "Row {$line}: development_program is required.";
         }
 
-        if ($data['review_tools'] !== null && ! in_array(strtolower($data['review_tools']), $this->validReviewTools, true)) {
+        if ($data['review_tools'] === null) {
+            return "Row {$line}: review_tools is required.";
+        }
+
+        if (! in_array(strtolower($data['review_tools']), $this->validReviewTools, true)) {
             return "Row {$line}: review_tools '{$data['review_tools']}' is not in the master data.";
         }
 

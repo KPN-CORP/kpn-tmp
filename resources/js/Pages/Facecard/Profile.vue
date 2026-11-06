@@ -99,6 +99,11 @@ const props = defineProps<{
         successor_position: boolean
         priority_dev: boolean
         proposed_grade: boolean
+        performance_grade: boolean
+        formal_education: boolean
+        work_experience: boolean
+        training_history: boolean
+        internal_movement: boolean
     }
     // Data Access flags for this employee (self/team, IC vs PM)
     canDownloadFacecard: boolean
@@ -113,6 +118,8 @@ const props = defineProps<{
     planning?: PlanningState
     progress?: StageProgress
     idpAssessmentOptions?: AssessmentPlanOptions | null
+    /** May add / edit plans on the IDP tab — the Development Plan screen's rule. */
+    canManageIdp?: boolean
 }>()
 
 const emp = props.employee.data
@@ -394,7 +401,10 @@ function deletePhoto() {
                                     <td class="py-1 pr-1 text-slate-300">:</td>
                                     <td class="py-1 text-slate-700">{{ row.value || na }}</td>
                                 </tr>
-                                <tr class="align-top">
+                                <!-- The corporate performance grade is its own
+                                     permission; the row is gone, not blank,
+                                     when it is withheld. -->
+                                <tr v-if="visibility.performance_grade" class="align-top">
                                     <td class="py-1 pr-2 font-medium text-slate-500 whitespace-nowrap">{{ t.facecard.profile.latestPa }}</td>
                                     <td class="py-1 pr-1 text-slate-300">:</td>
                                     <td class="py-1 text-slate-700">
@@ -496,10 +506,15 @@ function deletePhoto() {
             </div>
         </div>
 
-        <!-- Education + Training -->
-        <div class="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <!-- Education + Training — each half is its own permission, so the
+             grid itself is gone when neither is granted. -->
+        <div
+            v-if="visibility.formal_education || visibility.training_history"
+            class="mb-6 grid grid-cols-1 gap-4"
+            :class="visibility.formal_education && visibility.training_history ? 'lg:grid-cols-2' : ''"
+        >
             <!-- Formal Education -->
-            <div class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+            <div v-if="visibility.formal_education" class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
                 <div class="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
                     <span class="h-5 w-1.5 shrink-0 rounded-full bg-primary" />
                     <h3 class="font-semibold text-slate-800">{{ t.facecard.profile.education }}</h3>
@@ -520,7 +535,7 @@ function deletePhoto() {
             </div>
 
             <!-- Training / Certification -->
-            <div class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+            <div v-if="visibility.training_history" class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
                 <div class="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
                     <span class="h-5 w-1.5 shrink-0 rounded-full bg-primary" />
                     <h3 class="font-semibold text-slate-800">{{ t.facecard.profile.training }}</h3>
@@ -540,7 +555,7 @@ function deletePhoto() {
         </div>
 
         <!-- Work Experience -->
-        <div class="mb-6 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+        <div v-if="visibility.work_experience" class="mb-6 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
             <div class="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
                 <span class="h-5 w-1.5 shrink-0 rounded-full bg-primary" />
                 <h3 class="font-semibold text-slate-800">{{ t.facecard.profile.workExperience }}</h3>
@@ -560,7 +575,7 @@ function deletePhoto() {
         </div>
 
         <!-- Internal Movement -->
-        <div class="mb-6">
+        <div v-if="visibility.internal_movement" class="mb-6">
             <InternalMovementSection :movements="movements" :attributes="movementAttributes" />
         </div>
 
@@ -600,7 +615,7 @@ function deletePhoto() {
                 :progress="progress"
                 :assessment-options="idpAssessmentOptions"
                 :reload-url="route('employee.profile', emp.employee_id)"
-                :can-edit="false"
+                :can-edit="!!canManageIdp"
             />
         </div>
 

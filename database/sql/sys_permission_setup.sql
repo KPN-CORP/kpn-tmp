@@ -10,7 +10,7 @@
 -- Safe to re-run: every statement is an upsert / INSERT IGNORE, and an existing
 -- (shared) role is never modified.
 --   Part 1  register this app's domain
---   Part 2  this app's permission catalogue (46)
+--   Part 2  this app's permission catalogue (53)
 --   Part 3  this app's roles + their permissions
 --   Part 4  role assignments (model_has_roles)
 -- =============================================================================
@@ -52,6 +52,11 @@ INSERT INTO permissions (domain_id, name, label, `group`, section, guard_name, c
     (@domain_id, 'view_successor_position', 'View Successor Position', 'Facecard', 'View', 'web', NOW(), NOW()),
     (@domain_id, 'view_priority_dev', 'View Priority Development', 'Facecard', 'View', 'web', NOW(), NOW()),
     (@domain_id, 'view_proposed_grade', 'View Proposed Grade', 'Facecard', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_performance_grade', 'View Performance Appraisal Grade', 'Facecard', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_formal_education', 'View Formal Education', 'Facecard', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_work_experience', 'View Work Experience', 'Facecard', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_training_history', 'View Training & Certification', 'Facecard', 'View', 'web', NOW(), NOW()),
+    (@domain_id, 'view_internal_movement', 'View Internal Movement', 'Facecard', 'View', 'web', NOW(), NOW()),
     (@domain_id, 'manage_development_model', 'Manage Development Model', 'IDP Settings', 'Manage', 'web', NOW(), NOW()),
     (@domain_id, 'manage_master_training', 'Manage Master Training', 'IDP Settings', 'Manage', 'web', NOW(), NOW()),
     (@domain_id, 'manage_master_development', 'Manage Master Development', 'IDP Settings', 'Manage', 'web', NOW(), NOW()),
@@ -101,7 +106,7 @@ INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Superadmin';  -- every permission of this domain
 
--- Superior (21)
+-- Superior (26)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Superior'
@@ -114,6 +119,11 @@ WHERE p.domain_id = @domain_id AND r.name = 'Superior'
     'view_successor_position',
     'view_priority_dev',
     'view_proposed_grade',
+    'view_performance_grade',
+    'view_formal_education',
+    'view_work_experience',
+    'view_training_history',
+    'view_internal_movement',
     'manage_development_model',
     'manage_master_training',
     'manage_master_development',
@@ -129,7 +139,7 @@ WHERE p.domain_id = @domain_id AND r.name = 'Superior'
     'view_admin_guide'
   );
 
--- Employee (Self-Service) (8)
+-- Employee (Self-Service) (13)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Employee (Self-Service)'
@@ -141,10 +151,17 @@ WHERE p.domain_id = @domain_id AND r.name = 'Employee (Self-Service)'
     'pm_view_facecard',
     'pm_download_facecard',
     'pm_view_idp',
-    'pm_download_idp'
+    'pm_download_idp',
+    -- The corporate profile blocks: granted so a plain employee keeps seeing
+    -- what they always saw on a facecard. Untick to withhold one.
+    'view_performance_grade',
+    'view_formal_education',
+    'view_work_experience',
+    'view_training_history',
+    'view_internal_movement'
   );
 
--- Admin (39)
+-- Admin (44)
 INSERT IGNORE INTO role_has_permissions (permission_id, role_id)
 SELECT p.id, r.id FROM permissions p JOIN roles r ON r.guard_name = p.guard_name
 WHERE p.domain_id = @domain_id AND r.name = 'Admin'
@@ -162,6 +179,11 @@ WHERE p.domain_id = @domain_id AND r.name = 'Admin'
     'view_successor_position',
     'view_priority_dev',
     'view_proposed_grade',
+    'view_performance_grade',
+    'view_formal_education',
+    'view_work_experience',
+    'view_training_history',
+    'view_internal_movement',
     'manage_development_model',
     'manage_master_training',
     'manage_master_development',

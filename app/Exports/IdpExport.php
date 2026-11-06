@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Enums\UnitOfMeasurement;
+use App\Models\Employee;
 use App\Models\IdpApproval;
 use App\Models\IndividualDevelopmentPlan;
 use App\Services\Idp\IdpStageService;
@@ -23,6 +24,9 @@ class IdpExport implements FromCollection, WithHeadings, WithMapping
     /** plan id => its result approval status */
     private array $resultStatus = [];
 
+    /** Whose plans these are, resolved once for the identity columns. */
+    private ?Employee $employee = null;
+
     public function __construct(
         private readonly string $employeeId,
         private readonly ?int $packageId = null,
@@ -32,6 +36,14 @@ class IdpExport implements FromCollection, WithHeadings, WithMapping
     public function collection(): Collection
     {
         $packageId = $this->packageId ?? $this->stage->currentPackage()?->id;
+
+        // Read defensively: kpncorp being unreachable must not fail the export,
+        // it only leaves the identity columns blank.
+        try {
+            $this->employee = Employee::where('employee_id', $this->employeeId)->first();
+        } catch (\Throwable) {
+            $this->employee = null;
+        }
 
         $plans = IndividualDevelopmentPlan::with('developmentModel:id,name')
             ->where('employee_id', $this->employeeId)
@@ -59,6 +71,9 @@ class IdpExport implements FromCollection, WithHeadings, WithMapping
     public function headings(): array
     {
         return [
+            // Identity first: a sheet pulled for one person is read, mailed on
+            // and filed next to other people's, so every row says whose it is.
+            'Name', 'NIK', 'Business Unit',
             'Development Model', 'Competency Type', 'Competency Name', 'Development Program',
             'Review Tools', 'Expected Outcome', 'Target', 'UoM', 'Start', 'End',
             'Planning Approved', 'Realization', 'Achievement', 'Result / Evidence', 'Result Approval',
@@ -73,6 +88,9 @@ class IdpExport implements FromCollection, WithHeadings, WithMapping
         $result = $this->resultStatus[$plan->id] ?? null;
 
         return [
+            $this->employee?->fullname,
+            $this->employeeId,
+            $this->employee?->group_company,
             $plan->developmentModel?->name,
             $plan->competency_type,
             $plan->competency_name,

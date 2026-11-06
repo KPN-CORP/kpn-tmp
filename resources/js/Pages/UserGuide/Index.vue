@@ -21,12 +21,25 @@ interface Guide {
     target_role: string
     uploader?: { name: string } | null
     created_at: string
+    /** Server-decided: true only for a PDF, the one format a browser renders. */
+    viewable: boolean
 }
 
 const props = defineProps<{
     guides: Guide[]
     canManage: boolean
 }>()
+
+/**
+ * The guide being read in the page. A PDF is shown in an iframe over the
+ * list — the file is served inline by `user_guide.view`, so the browser's own
+ * PDF viewer does the rendering (paging, zoom, search and print come free).
+ */
+const reading = ref<Guide | null>(null)
+
+const readingUrl = computed(() =>
+    reading.value ? route('user_guide.view', reading.value.id) : '',
+)
 
 const drawerOpen = ref(false)
 const dragOver = ref(false)
@@ -127,6 +140,14 @@ function remove(guide: Guide) {
                     <span>{{ guide.file_size }} · {{ guide.target_role }}</span>
                 </div>
                 <div class="mt-4 flex items-center gap-2 border-t border-border pt-3">
+                    <button
+                        v-if="guide.viewable"
+                        type="button"
+                        class="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-hover"
+                        @click="reading = guide"
+                    >
+                        <i class="fa-solid fa-eye" /> {{ t.guide.view }}
+                    </button>
                     <a
                         :href="route('user_guide.download', guide.id)"
                         class="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
@@ -143,6 +164,40 @@ function remove(guide: Guide) {
         <div v-else class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-400">
             {{ t.guide.empty }}
         </div>
+
+        <!-- Reader: the PDF itself, full height, over the list -->
+        <Teleport to="body">
+            <div
+                v-if="reading"
+                class="fixed inset-0 z-50 flex flex-col bg-black/60 p-4 sm:p-8"
+                @click.self="reading = null"
+            >
+                <div class="flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+                    <header class="flex items-center gap-3 border-b border-border px-5 py-3">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="truncate font-bold text-slate-800">{{ reading.title }}</h3>
+                            <p class="truncate text-xs text-slate-400">{{ reading.file_name }}</p>
+                        </div>
+                        <a
+                            :href="route('user_guide.download', reading.id)"
+                            class="inline-flex items-center gap-2 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+                        >
+                            <i class="fa-solid fa-download" /> {{ t.guide.download }}
+                        </a>
+                        <button
+                            type="button"
+                            class="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                            :aria-label="t.guide.close"
+                            @click="reading = null"
+                        >
+                            <i class="fa-solid fa-xmark" />
+                        </button>
+                    </header>
+
+                    <iframe :src="readingUrl" :title="reading.title" class="min-h-0 w-full flex-1 border-0" />
+                </div>
+            </div>
+        </Teleport>
 
         <!-- Upload drawer (slides in from the right) -->
         <Drawer :show="drawerOpen" :title="t.guide.add" @close="requestClose">

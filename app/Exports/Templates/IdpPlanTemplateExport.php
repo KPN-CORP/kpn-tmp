@@ -95,7 +95,7 @@ class IdpPlanTemplateExport implements WithMultipleSheets
                         ['competency_type', 'Required', 'One of the configured competency types. Case does not matter.'],
                         ['competency_name', 'Required', 'An active competency filed under that type.'],
                         ['development_program', 'Required', 'A program linked to that competency, under that model.'],
-                        ['review_tools', 'Optional', 'One of the review tools on the reference tab.'],
+                        ['review_tools', 'Required', 'One of the review tools on the reference tab.'],
                         ['expected_outcome', 'Optional', 'What success looks like. Up to 500 characters.'],
                         ['target', 'Required', 'The number to reach.'],
                         ['uom', 'Required', 'The unit the target counts, from the reference tab. Its short form works too ("kg", "km/h").'],

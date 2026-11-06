@@ -18,6 +18,7 @@ export default {
         facecardMine: 'My Facecard',
         facecardTeam: 'Team Facecard',
         // Administration — everyone's data, not just own-and-team.
+        employeeData: 'Employee Data',
         allIdp: 'Development Plan',
         allFacecard: 'Facecard',
         approvals: 'Task Box',
@@ -151,6 +152,7 @@ export default {
             businessUnit: 'Business Unit',
             jobLevel: 'Job Level',
             designation: 'Designation',
+            priorityDev: 'Priority for Development',
         },
         profile: {
             title: 'Employee Profile',
@@ -408,7 +410,7 @@ export default {
             editWithdrawsApproval: 'This plan is approved. Saving a change withdraws the approval for the WHOLE plan — every program goes back to Not approved and the plan has to be submitted for approval again.',
             addWithdrawsApproval: 'This plan is approved. Adding a program withdraws the approval for the WHOLE plan — every program goes back to Not approved and the plan has to be submitted for approval again.',
             deleteWithdrawsApproval: 'This plan is approved. Removing a program withdraws the approval for the whole plan, which then has to be submitted for approval again.',
-            resultComesLater: 'The realization date and the evidence are filed later, per program, once the plan is approved.',
+            resultComesLater: 'This step is planning only — record the result once the plan is approved.',
         },
         result: {
             title: 'File result',
@@ -799,6 +801,8 @@ export default {
         emptyData: 'No data access roles yet.',
         dataScopeHint: 'This data access applies to users within the scope above. Leave blank to apply to all users.',
         dataAccessPermission: 'Data Access Permission',
+        facecardItems: 'Facecard Items',
+        facecardItemsHint: 'Which parts of a facecard this role may see. Unticked items are withheld everywhere — the profile, the PDF and the bulk export. These are the same permissions as the Facecard group on the Permissions tab.',
         dataAccessHint: 'Individual Contributor grants access to a user’s own record; People Manager grants access to their direct reportees.',
         searchUsers: 'Search users…',
         permissions: 'Permissions',
@@ -892,6 +896,9 @@ export default {
         confirmApprove: 'Confirm approval',
         confirmReject: 'Confirm rejection',
         cancel: 'Cancel',
+        // The chain drawer only reads a chain, so its footer closes rather
+        // than cancelling anything.
+        close: 'Close',
         // Inbox
         awaitingDecision: 'Awaiting decision',
         willReview: 'Will review',
@@ -979,7 +986,9 @@ export default {
         file: 'File',
         dropHint: 'Drag & drop a file here, or click to browse',
         acceptedFormats: 'PDF, DOC, DOCX, PPT, PPTX',
+        view: 'View',
         download: 'Download',
+        close: 'Close',
         empty: 'No user guides yet.',
         confirmDelete: 'Delete this guide?',
         cancel: 'Cancel',
@@ -1259,5 +1268,6 @@ export default {
         discardMessage: 'This form has unsaved changes. Closing now will lose them.',
         discardConfirm: 'Discard',
         keepEditing: 'Keep editing',
+        saveAsDraft: 'Save as draft',
     },
 }

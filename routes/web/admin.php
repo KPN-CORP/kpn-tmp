@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('user-guide')->name('user_guide.')->group(function () {
     Route::get('/', [UserGuideController::class, 'index'])->name('index');
     Route::get('{userGuide}/download', [UserGuideController::class, 'download'])->name('download');
+    // Same file, served inline so it can be read without leaving the page.
+    Route::get('{userGuide}/view', [UserGuideController::class, 'view'])->name('view');
 
     Route::middleware('permission:manage_user_guide')->group(function () {
         Route::post('/', [UserGuideController::class, 'store'])->name('store');

@@ -17,7 +17,11 @@ class UserGuideController extends Controller
         return Inertia::render('UserGuide/Index', [
             'guides' => UserGuide::with('uploader:id,name')
                 ->latest()
-                ->get(['id', 'title', 'description', 'file_name', 'file_size', 'target_role', 'uploaded_by', 'created_at']),
+                ->get(['id', 'title', 'description', 'file_name', 'file_size', 'target_role', 'uploaded_by', 'created_at'])
+                // Only a PDF can actually be read in the browser; an Office
+                // file in an iframe is a blank frame or a download prompt, so
+                // the card offers View for PDFs and Download for the rest.
+                ->map(fn (UserGuide $guide) => $guide->setAttribute('viewable', $this->isPdf($guide))),
             'canManage' => $request->user()->can('manage_user_guide'),
         ]);
     }
@@ -52,6 +56,28 @@ class UserGuideController extends Controller
         abort_unless(Storage::disk('local')->exists($userGuide->file_path), 404);
 
         return Storage::disk('local')->download($userGuide->file_path, $userGuide->file_name);
+    }
+
+    /**
+     * Serve the file INLINE so it can be read in the page instead of being
+     * downloaded. Restricted to PDFs: nothing else in the accepted formats
+     * renders in a browser, and keeping the whitelist narrow means no uploaded
+     * file is ever served inline as something a browser would execute.
+     */
+    public function view(UserGuide $userGuide): StreamedResponse
+    {
+        abort_unless($this->isPdf($userGuide), 404);
+        abort_unless(Storage::disk('local')->exists($userGuide->file_path), 404);
+
+        return Storage::disk('local')->response($userGuide->file_path, $userGuide->file_name, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.addslashes($userGuide->file_name).'"',
+        ]);
+    }
+
+    private function isPdf(UserGuide $guide): bool
+    {
+        return strtolower(pathinfo((string) $guide->file_name, PATHINFO_EXTENSION)) === 'pdf';
     }
 
     public function destroy(UserGuide $userGuide): RedirectResponse

@@ -47,6 +47,14 @@ class PermissionSeeder extends Seeder
             ['name' => 'view_successor_position', 'label' => 'View Successor Position', 'group' => 'Facecard', 'section' => 'View'],
             ['name' => 'view_priority_dev', 'label' => 'View Priority Development', 'group' => 'Facecard', 'section' => 'View'],
             ['name' => 'view_proposed_grade', 'label' => 'View Proposed Grade', 'group' => 'Facecard', 'section' => 'View'],
+            // The corporate blocks on the profile. Each withholds a whole
+            // table (or, for the grade, one row and one PDF column), so a role
+            // can be given exactly the parts of a facecard it needs.
+            ['name' => 'view_performance_grade', 'label' => 'View Performance Appraisal Grade', 'group' => 'Facecard', 'section' => 'View'],
+            ['name' => 'view_formal_education', 'label' => 'View Formal Education', 'group' => 'Facecard', 'section' => 'View'],
+            ['name' => 'view_work_experience', 'label' => 'View Work Experience', 'group' => 'Facecard', 'section' => 'View'],
+            ['name' => 'view_training_history', 'label' => 'View Training & Certification', 'group' => 'Facecard', 'section' => 'View'],
+            ['name' => 'view_internal_movement', 'label' => 'View Internal Movement', 'group' => 'Facecard', 'section' => 'View'],
 
             // Report
             ['name' => 'view_report_menu', 'label' => 'View Report Menu', 'group' => 'Report', 'section' => 'View'],

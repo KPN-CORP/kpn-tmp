@@ -164,6 +164,17 @@ function send(forApproval: boolean) {
         onSuccess: () => close(),
     })
 }
+
+/**
+ * The way out of the discard prompt that keeps the work: save what is there as
+ * a draft and let the save itself close the drawer. The prompt goes first, so
+ * a failed save leaves the form open with its errors rather than a stale
+ * dialog over it.
+ */
+function saveDraftAndClose() {
+    confirming.value = false
+    send(false)
+}
 </script>
 
 <template>
@@ -376,7 +387,13 @@ function send(forApproval: boolean) {
         </template>
     </Drawer>
 
-    <UnsavedChangesDialog :show="confirming" @confirm="discard" @close="confirming = false" />
+    <UnsavedChangesDialog
+        :show="confirming"
+        :can-save="canSaveDraft"
+        @confirm="discard"
+        @save="saveDraftAndClose"
+        @close="confirming = false"
+    />
 
     <ConfirmDialog
         :show="confirmingSubmit"

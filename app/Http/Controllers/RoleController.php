@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\FacecardVisibility;
 use App\Support\AccessCache;
 use App\Support\PermissionDomain;
 use Illuminate\Http\JsonResponse;
@@ -71,6 +72,19 @@ class RoleController extends Controller
             // The Data Access capabilities for the Data Access tab.
             'dataAccessPermissions' => $permissions
                 ->where('group', self::DATA_ACCESS_GROUP)
+                ->map(fn ($p) => [
+                    'name' => $p->name,
+                    'label' => $p->label ?? $p->name,
+                    'section' => $p->section ?? '',
+                ])->values(),
+            // The per-item facecard gates, offered on the Data Access drawer
+            // as well. A data-access role says WHOSE records a user reaches;
+            // these say WHICH PARTS of a facecard they see, and the two are
+            // configured together in practice. They keep their place in the
+            // Facecard group on the Permissions tab — this is a second way in
+            // to the same permissions, not a move, so no role loses a grant.
+            'facecardItemPermissions' => $permissions
+                ->whereIn('name', FacecardVisibility::viewPermissions())
                 ->map(fn ($p) => [
                     'name' => $p->name,
                     'label' => $p->label ?? $p->name,

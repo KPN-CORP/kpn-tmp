@@ -29,6 +29,10 @@ const props = withDefaults(
         // Overrides the variant's default glyph — a danger dialog is not always
         // a deletion (the unsaved-changes prompt is a warning, not a trash can).
         icon?: string
+        // An optional THIRD action, between cancel and confirm, for a dialog
+        // whose two outcomes are both lossy: the unsaved-changes prompt offers
+        // "Save as draft" here so closing a half-filled form can keep the work.
+        altLabel?: string
     }>(),
     {
         variant: 'danger',
@@ -38,6 +42,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
     (e: 'confirm'): void
+    (e: 'alt'): void
     (e: 'close'): void
 }>()
 
@@ -57,10 +62,18 @@ function confirm() {
     emit('confirm')
 }
 
+function alt() {
+    if (props.processing) return
+    emit('alt')
+}
+
 function onKeydown(e: KeyboardEvent) {
     if (!props.show) return
     if (e.key === 'Escape') close()
-    if (e.key === 'Enter') confirm()
+    // With three outcomes on screen there is no single obvious default, and
+    // `confirm` is the destructive one — so Enter picks nothing rather than
+    // discarding a draft the dialog is offering to save.
+    if (e.key === 'Enter' && !props.altLabel) confirm()
 }
 
 // Lock body scroll while open.
@@ -125,6 +138,16 @@ onUnmounted(() => {
                             @click="close"
                         >
                             {{ cancelLabel }}
+                        </button>
+
+                        <button
+                            v-if="altLabel"
+                            type="button"
+                            class="inline-flex min-w-24 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
+                            :disabled="processing"
+                            @click="alt"
+                        >
+                            {{ altLabel }}
                         </button>
 
                         <button

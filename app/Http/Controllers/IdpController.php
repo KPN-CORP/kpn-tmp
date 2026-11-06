@@ -339,7 +339,17 @@ class IdpController extends Controller
             'planning' => $data['planning'],
         ]);
 
-        return $pdf->download('idp_'.Str::slug($employee->fullname).'.pdf');
+        return $pdf->download($this->downloadName($employee, 'pdf'));
+    }
+
+    /**
+     * One naming rule for both documents, so the PDF and the Excel pulled for
+     * the same person can never be told apart only by their extension. The NIK
+     * is in it because two employees may share a name.
+     */
+    private function downloadName(Employee $employee, string $extension): string
+    {
+        return 'idp_'.Str::slug($employee->fullname).'_'.$employee->employee_id.'.'.$extension;
     }
 
     /**
@@ -347,12 +357,16 @@ class IdpController extends Controller
      */
     public function export(Request $request, string $employeeId): BinaryFileResponse
     {
-        abort_unless($this->scope->canAccess($request->user(), $employeeId, ...self::IDP_DOWNLOAD), 403);
+        $user = $request->user();
+        abort_unless($this->scope->canAccess($user, $employeeId, ...self::IDP_DOWNLOAD), 403);
+
+        $employee = $this->scope->accessibleQuery($user, ...self::IDP_DOWNLOAD)
+            ->where('employee_id', $employeeId)->firstOrFail();
 
         // Same rule as the PDF: the active cycle, matching the screen.
         return Excel::download(
             new IdpExport($employeeId),
-            'idp_'.$employeeId.'.xlsx',
+            $this->downloadName($employee, 'xlsx'),
         );
     }
 

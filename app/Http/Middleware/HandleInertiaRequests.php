@@ -14,6 +14,12 @@ use Inertia\Middleware;
 class HandleInertiaRequests extends Middleware
 {
     /**
+     * The facecard view capability. EmployeeController keeps its own private
+     * copy for the screens; this is the menu's.
+     */
+    private const FACECARD_VIEW = ['ic_view_facecard', 'pm_view_facecard'];
+
+    /**
      * The root template that's loaded on the first page visit.
      *
      * @see https://inertiajs.com/server-side-setup#root-template
@@ -63,10 +69,16 @@ class HandleInertiaRequests extends Middleware
                 // Whether they have subordinates at all - what decides if the
                 // Team Development Plan menu item is worth showing.
                 'has_team' => fn () => $this->hasTeam($user),
-                // Whether they have a corporate record at all. A pure admin
-                // account has none, so "My Development Plan" / "My Facecard"
-                // would only lead to a 403 - the menu hides them instead.
-                'has_employee' => fn () => filled($user?->employee_id),
+                // Whether they may see their OWN plan / facecard, which is what
+                // decides if the two "My ..." menu items are worth showing.
+                //
+                // This is the existing data-access capability (ic_view_idp /
+                // ic_view_facecard), not a new switch: withholding it from a
+                // role is how the business closes self-service, and the menu
+                // then follows without a code change. It also covers an account
+                // with no corporate record, which matches no employee row.
+                'can_view_own_idp' => fn () => $this->canViewOwn($user, EmployeeScopeService::IDP_VIEW),
+                'can_view_own_facecard' => fn () => $this->canViewOwn($user, self::FACECARD_VIEW),
             ],
 
             // Drives permission-gated menu items in useNavigation(). Lazy, so a
@@ -169,6 +181,27 @@ class HandleInertiaRequests extends Middleware
      * for a user with no roles - where it could never be true anyway - which
      * also keeps the extra query off the common path.
      */
+    /**
+     * Whether this user may open their own record for a capability.
+     *
+     * Cached like the rest: it is read on every full page load and changes
+     * only when a role changes, which flushes the cache.
+     *
+     * @param  array{0: string, 1: string}  $capability
+     */
+    private function canViewOwn(?User $user, array $capability): bool
+    {
+        if (! $user || empty($user->employee_id)) {
+            return false;
+        }
+
+        return AccessCache::remember(
+            'can-view-own:'.$capability[0].':'.$user->getKey(),
+            fn () => app(EmployeeScopeService::class)
+                ->canAccess($user, (string) $user->employee_id, ...$capability),
+        );
+    }
+
     private function hasTeam(?User $user): bool
     {
         if (! $user || empty($user->employee_id)) {

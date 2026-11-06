@@ -39,6 +39,12 @@ const props = defineProps<{
     roles: Role[]
     permissionGroups: Record<string, Perm[]>
     dataAccessPermissions: Perm[]
+    /**
+     * The per-item facecard gates. Also present in the Facecard group on the
+     * Permissions tab — this is a second way in for data-access roles, not a
+     * move, so a functional role's grants are untouched.
+     */
+    facecardItemPermissions: Perm[]
     scopeOptions: { businessUnits: string[]; companies: string[]; locations: string[] }
 }>()
 
@@ -165,6 +171,24 @@ function togglePermission(name: string) {
     else form.permissions.splice(i, 1)
 }
 
+// --- Per-item facecard gates (shown on the Data Access drawer) ---
+
+const allFacecardItems = computed(() =>
+    props.facecardItemPermissions.every((p) => form.permissions.includes(p.name)),
+)
+
+/**
+ * Adds or removes ONLY the facecard items, leaving every other permission the
+ * role holds alone — the whole-form "select all" on the other tab does not.
+ */
+function toggleFacecardItems() {
+    const names = props.facecardItemPermissions.map((p) => p.name)
+
+    form.permissions = allFacecardItems.value
+        ? form.permissions.filter((name) => !names.includes(name))
+        : Array.from(new Set([...form.permissions, ...names]))
+}
+
 // --- Functional permission picker (Permissions tab) ---
 const permissionSearch = ref('')
 
@@ -237,12 +261,22 @@ function toggleGroup(perms: { name: string }[]) {
     }
 }
 
+/**
+ * Both act on the FUNCTIONAL permissions only. Overwriting the whole list
+ * would silently drop whatever the role holds from the other blocks — the
+ * Data Access capabilities and the facecard items — which are not on this
+ * tab and so cannot be put back from it.
+ */
 function selectAllPermissions() {
-    form.permissions = allPermissions.value.map((p) => p.name)
+    const functional = allPermissions.value.map((p) => p.name)
+
+    form.permissions = Array.from(new Set([...form.permissions, ...functional]))
 }
 
 function clearAllPermissions() {
-    form.permissions = []
+    const functional = new Set(allPermissions.value.map((p) => p.name))
+
+    form.permissions = form.permissions.filter((name) => !functional.has(name))
 }
 
 // --- Delete ---
@@ -601,6 +635,40 @@ function scopeChips(role: Role): string[] {
                         </template>
                     </div>
                     <p class="px-3 pb-3 pt-1 text-xs text-slate-400">{{ t.roles.dataAccessHint }}</p>
+                </div>
+
+                <!-- ===== Data-access role: which PARTS of a facecard ===== -->
+                <div v-if="form.is_data_access" class="rounded-lg border border-border bg-slate-50/60">
+                    <div class="flex items-center justify-between gap-2 border-b border-border bg-white px-3 py-2">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-id-card text-sm text-primary" />
+                            <span class="text-sm font-medium text-slate-700">{{ t.roles.facecardItems }}</span>
+                        </span>
+                        <button
+                            type="button"
+                            class="text-xs font-semibold text-primary transition hover:underline"
+                            @click="toggleFacecardItems"
+                        >
+                            {{ allFacecardItems ? t.roles.clearAll : t.roles.selectAll }}
+                        </button>
+                    </div>
+                    <div class="flex flex-col gap-0.5 p-1.5">
+                        <label
+                            v-for="p in facecardItemPermissions"
+                            :key="p.name"
+                            class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-600 transition hover:bg-white"
+                            :class="form.permissions.includes(p.name) ? 'bg-white font-medium text-slate-800' : ''"
+                        >
+                            <input
+                                type="checkbox"
+                                :checked="form.permissions.includes(p.name)"
+                                class="rounded border-slate-300 text-primary focus:ring-primary"
+                                @change="togglePermission(p.name)"
+                            >
+                            {{ p.label }}
+                        </label>
+                    </div>
+                    <p class="px-3 pb-3 pt-1 text-xs text-slate-400">{{ t.roles.facecardItemsHint }}</p>
                 </div>
             </form>
             <template #footer>

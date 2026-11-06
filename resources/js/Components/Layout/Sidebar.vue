@@ -35,31 +35,79 @@ function currentPath() {
     return page.url.split('?')[0]
 }
 
-// Active when the current path matches the item exactly, or sits beneath it
-// (so `/users/5` still highlights `Users`). Inertia's `page.url` is the current
-// path, and nav hrefs come from `route()`, which is relative for this reason.
+// Every path the menu itself owns, wherever it sits. A path that IS another
+// menu item belongs to that item and to nothing else — which is what stops a
+// prefix match claiming it. The set has to span the whole menu, not one
+// parent's children: `/idp/all` lives under Administration › Employee Data
+// while `/idp` lives under My Account › Development Plan, so a siblings-only
+// check left Team Development Plan highlighted on the Administration screen.
+const menuPaths = computed(
+    () =>
+        new Set(
+            menus.value.flatMap((menu) => [
+                ...(menu.href ? [menu.href] : []),
+                ...(menu.children?.map((child) => child.href) ?? []),
+            ]),
+        ),
+)
+
+// Which VISIBLE child owns each claimed prefix. Two items may claim the same
+// one — a member's plan is reachable from My Account › Team and from
+// Administration › Employee Data — and `ownsPriority` settles it, in the same
+// direction the page's own Back button goes. Built from the resolved menu, so
+// an item the user cannot see never wins a claim.
+const owners = computed(() => {
+    const out = new Map<string, { href: string; priority: number }>()
+
+    for (const menu of menus.value) {
+        for (const child of menu.children ?? []) {
+            for (const prefix of child.owns ?? []) {
+                const priority = child.ownsPriority ?? 0
+                const held = out.get(prefix)
+                if (!held || priority > held.priority) {
+                    out.set(prefix, { href: child.href, priority })
+                }
+            }
+        }
+    }
+
+    return out
+})
+
+// Active when the current path matches the item exactly, or when the item owns
+// the path. Inertia's `page.url` is the current path, and nav hrefs come from
+// `route()`, which is relative for this reason.
+//
+// Children match EXACTLY unless they declare `owns`: sibling paths can share a
+// prefix (`/idp-setting` vs `/idp-setting/development-model`), so prefix
+// matching by default would light up more than one. A claimed prefix never
+// swallows a path that IS another menu destination — that is what keeps
+// `/idp/my` and `/idp/all` with their own items rather than with Team.
+function under(url: string, prefix: string) {
+    return url === prefix || url.startsWith(prefix + '/')
+}
+
 function isActive(href: string) {
     const url = currentPath()
-    return url === href || url.startsWith(href + '/')
+
+    return under(url, href) && (url === href || !menuPaths.value.has(url))
 }
 
-// Child links match exactly — sibling paths can share a prefix (e.g.
-// `/idp-setting` vs `/idp-setting/development-model`), so prefix matching would
-// light up more than one.
-//
-// A child flagged `matchPrefix` also lights up for the pages beneath it (the
-// team list for one member's plan at `/idp/{id}`) — unless a sibling is an
-// exact hit, which is how `/idp/my` stays with "My" rather than "Team".
-function isChildActive(child: ResolvedNavChild, siblings: ResolvedNavChild[]) {
+function isChildActive(child: ResolvedNavChild) {
     const url = currentPath()
     if (url === child.href) return true
-    if (!child.matchPrefix || !url.startsWith(child.href + '/')) return false
-    return !siblings.some((sibling) => sibling.href === url)
+    if (menuPaths.value.has(url)) return false
+
+    return (child.owns ?? []).some(
+        (prefix) => under(url, prefix) && owners.value.get(prefix)?.href === child.href,
+    )
 }
 
-// A parent dropdown is "active" when any of its children is the current page.
-function isParentActive(children?: { href: string }[]) {
-    return !!children?.some((c) => isActive(c.href))
+// A parent dropdown is "active" when one of its children is the current page —
+// by the CHILD's own rule, so a parent never claims a page its children would
+// not.
+function isParentActive(children?: ResolvedNavChild[]) {
+    return !!children?.some(isChildActive)
 }
 
 // Which dropdowns are expanded. Keyed by parent label; a parent holding the
@@ -151,7 +199,7 @@ function badgeLabel(count: number) {
                                 :href="child.href"
                                 class="flex items-center gap-3 border-l-4 border-transparent py-2.5 pl-14 pr-6 text-sm transition-all"
                                 :class="
-                                    isChildActive(child, menu.children)
+                                    isChildActive(child)
                                         ? 'border-primary bg-red-50 font-bold text-primary'
                                         : 'text-text hover:bg-red-50 hover:text-primary'
                                 "

@@ -19,6 +19,8 @@ interface EmployeeRow {
     group_company: string | null
     job_level: string | null
     designation_name: string | null
+    /** Only sent when the viewer may see it (`showPriorityDev`). */
+    priority_for_development?: string | null
 }
 
 const props = defineProps<{
@@ -32,6 +34,8 @@ const props = defineProps<{
         designation: string
     }
     sort: Sort
+    /** Whether Priority for Development is a column at all for this viewer. */
+    showPriorityDev: boolean
     filterOptions: {
         businessUnits: string[]
         jobLevels: string[]
@@ -47,15 +51,22 @@ const state = reactive({
     per_page: props.employees.per_page,
 })
 
-const columns: Column[] = [
+// Priority for Development comes from the latest competency assessment, which
+// lives in the app database while the list is a corporate query — so the column
+// cannot be server-sorted, and it is absent entirely (not blank) for a viewer
+// without the permission.
+const columns = computed<Column[]>(() => [
     { key: 'select', label: '', sortable: false, thClass: 'w-10', tdClass: 'w-10' },
     { key: 'employee_id', label: t.value.facecard.table.id, tdClass: 'text-slate-400' },
     { key: 'fullname', label: t.value.facecard.table.name, tdClass: 'font-medium text-slate-700' },
     { key: 'group_company', label: t.value.facecard.table.businessUnit },
     { key: 'job_level', label: t.value.facecard.table.jobLevel },
     { key: 'designation_name', label: t.value.facecard.table.designation },
+    ...(props.showPriorityDev
+        ? [{ key: 'priority_for_development', label: t.value.facecard.table.priorityDev, sortable: false }]
+        : []),
     { key: 'action', label: '', thClass: 'text-right', tdClass: 'text-right' },
-]
+])
 
 // --- Row selection (persists across pages while the component stays mounted) ---
 const selected = ref<string[]>([])
@@ -293,6 +304,12 @@ function startBulkDownload() {
                     :checked="isSelected(row.employee_id)"
                     @change="toggleRow(row.employee_id)"
                 >
+            </template>
+            <template #cell-priority_for_development="{ row }">
+                <span v-if="row.priority_for_development" class="text-slate-600">
+                    {{ row.priority_for_development }}
+                </span>
+                <span v-else class="text-slate-300">—</span>
             </template>
             <template #cell-action="{ row }">
                 <Link

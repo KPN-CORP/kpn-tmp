@@ -40,7 +40,11 @@ class StoreIndividualDevelopmentPlanRequest extends FormRequest
             'competency_type' => ['required', 'string', 'max:255'],
             'competency_name' => ['required', 'string'],
             'development_program' => ['required', 'string'],
-            'review_tools' => ['nullable', 'string'],
+            // Required: a plan is reviewed against something, and leaving it
+            // open meant most plans carried none. The column stays nullable -
+            // the 14 plans written before this rule still display, and acquire
+            // a review tool the next time they are saved.
+            'review_tools' => ['required', 'string'],
             'expected_outcome' => ['nullable', 'string', 'max:500'],
             // The quantitative target. REQUIRED, both halves: a plan that
             // cannot be measured cannot have its result judged against

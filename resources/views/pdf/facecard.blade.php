@@ -75,12 +75,14 @@
         <p class="muted">No 9-box mapping recorded.</p>
     @else
         <table class="grid">
-            <thead><tr><th>Year</th><th>Grade</th><th>Potential</th><th>Talent Box</th></tr></thead>
+            {{-- The corporate grade is its own permission, separate from the
+                 9-box mapping: the column is absent, not blank, when withheld. --}}
+            <thead><tr><th>Year</th>@if($visible['performance_grade'] ?? false)<th>Grade</th>@endif<th>Potential</th><th>Talent Box</th></tr></thead>
             <tbody>
             @foreach($appraisals as $a)
                 <tr>
                     <td>{{ $a->appraisal_year }}</td>
-                    <td>{{ $a->grade ?? '—' }}</td>
+                    @if($visible['performance_grade'] ?? false)<td>{{ $a->grade ?? '—' }}</td>@endif
                     <td>{{ $a->potential ?? '—' }}</td>
                     <td>{{ $a->talent_box ?? '—' }}</td>
                 </tr>

@@ -124,13 +124,30 @@ class EmployeeController extends Controller
         $employees = $this->filteredQuery(clone $base, $filters)
             ->orderBy($sort['key'], $sort['dir'])
             ->paginate($this->perPage($request))
-            ->withQueryString()
-            ->through(fn ($employee) => (new EmployeeResource($employee))->resolve());
+            ->withQueryString();
+
+        // Priority for Development lives on the employee's latest competency
+        // assessment, behind its own permission. Resolved for the VISIBLE page
+        // in one query, not one per row.
+        $showPriority = FacecardVisibility::for($user)['priority_dev'];
+        $priority = $showPriority
+            ? $this->latestPriorityFor($employees->pluck('employee_id')->all())
+            : [];
+
+        $employees->through(fn ($employee) => array_merge(
+            (new EmployeeResource($employee))->resolve(),
+            $showPriority
+                ? ['priority_for_development' => $priority[$employee->employee_id] ?? null]
+                : [],
+        ));
 
         return Inertia::render('Facecard/Index', [
             'employees' => $employees,
             'filters' => $filters,
             'sort' => $sort,
+            // Absent rather than blank for a viewer who may not see it, so the
+            // column itself is gone from the table and the export.
+            'showPriorityDev' => $showPriority,
             // Which of the two screens this is: the heading, the empty state
             // and the links back to it all follow from it.
             'team' => $team,
@@ -146,10 +163,35 @@ class EmployeeController extends Controller
      */
     public function exportExcel(Request $request): BinaryFileResponse
     {
-        $base = $this->scope->accessibleQuery($request->user(), ...self::FACECARD_DOWNLOAD);
+        $user = $request->user();
+        $base = $this->scope->accessibleQuery($user, ...self::FACECARD_DOWNLOAD);
         $query = $this->filteredQuery($base, $this->readFilters($request));
 
-        return Excel::download(new EmployeeExport($query), 'facecard_'.now()->format('Ymd_His').'.xlsx');
+        // The sheet and the screen agree: the same permission decides whether
+        // Priority for Development is a column at all.
+        return Excel::download(
+            new EmployeeExport($query, FacecardVisibility::for($user)['priority_dev']),
+            'facecard_'.now()->format('Ymd_His').'.xlsx',
+        );
+    }
+
+    /**
+     * employee_id => the Priority for Development on their LATEST assessment.
+     *
+     * @param  list<string>  $employeeIds
+     * @return array<string, string|null>
+     */
+    private function latestPriorityFor(array $employeeIds): array
+    {
+        if ($employeeIds === []) {
+            return [];
+        }
+
+        return CompetencyAssessment::whereIn('employee_id', $employeeIds)
+            // Ascending, so the latest period is the one each key keeps.
+            ->orderBy('period')
+            ->pluck('priority_for_development', 'employee_id')
+            ->all();
     }
 
     /**
@@ -212,16 +254,23 @@ class EmployeeController extends Controller
                 'talent_box' => $a->talent_box,
             ]))), $visible)->values();
 
-        // The IDP tab is read-only and shows the active cycle. Its data is only
-        // loaded for a viewer the IDP Data Access rules let see it — hiding the
-        // tab alone would still ship the plans in the page props.
+        // The IDP tab shows the active cycle. Its data is only loaded for a
+        // viewer the IDP Data Access rules let see it — hiding the tab alone
+        // would still ship the plans in the page props.
+        //
+        // Editing from here is the SAME question the Development Plan screen
+        // asks (canManageIdp), so the tab grants nothing the other screen
+        // would not: a viewer who may only look keeps a read-only tab.
         $canViewIdp = $this->scope->canAccess($user, (string) $employeeId, ...self::IDP_VIEW);
-        $idp = $canViewIdp ? $this->idp->manageData($employeeId, $user) : [];
+        $canManageIdp = $this->scope->canManageIdp($user, (string) $employeeId);
+        $idp = ($canViewIdp || $canManageIdp)
+            ? $this->idp->manageData($employeeId, $user, canManage: $canManageIdp)
+            : [];
 
         return Inertia::render('Facecard/Profile', array_merge($idp, [
             'employee' => new EmployeeResource($employee),
             'photoUrl' => $this->photoUrl($employeeId),
-            'formalEducations' => $this->safeGet(fn () => FormalEducation::where('employee_id', $employeeId)
+            'formalEducations' => FacecardVisibility::block($this->safeGet(fn () => FormalEducation::where('employee_id', $employeeId)
                 ->orderByDesc('from_date')->get()
                 ->map(fn ($e) => [
                     'from_date' => $e->from_date,
@@ -230,23 +279,23 @@ class EmployeeController extends Controller
                     'institution' => $e->institution,
                     'major' => $e->major,
                     'gpa_percentage' => $e->gpa_percentage,
-                ])),
-            'workExperiences' => $this->safeGet(fn () => WorkExperience::where('employee_id', $employeeId)
+                ])), $visible, 'formal_education'),
+            'workExperiences' => FacecardVisibility::block($this->safeGet(fn () => WorkExperience::where('employee_id', $employeeId)
                 ->orderByDesc('from_date')->get()
                 ->map(fn ($w) => [
                     'from_date' => $w->from_date,
                     'to_date' => $w->to_date,
                     'company' => $w->previous_company_name,
                     'position' => $w->jabatan_akhir,
-                ])),
-            'trainings' => $this->safeGet(fn () => TrainingCertification::where('employee_id', $employeeId)
+                ])), $visible, 'work_experience'),
+            'trainings' => FacecardVisibility::block($this->safeGet(fn () => TrainingCertification::where('employee_id', $employeeId)
                 ->orderByDesc('certification_completion_date')->get()
                 ->map(fn ($t) => [
                     'issue_date' => $t->certification_issue_date,
                     'completion_date' => $t->certification_completion_date,
                     'name' => $t->certification_name,
                     'organizer' => $t->organizer,
-                ])),
+                ])), $visible, 'training_history'),
             'appraisals' => $appraisals,
             'competencyAssessments' => app(CompetencyAssessmentService::class)->presentAll(
                 FacecardVisibility::assessments(
@@ -259,7 +308,7 @@ class EmployeeController extends Controller
             'resultSummary' => $resultSummary,
             'visibility' => $visible,
             'successorLabel' => $this->successorLabel($resultSummary),
-            'movements' => $this->movements($employeeId),
+            'movements' => FacecardVisibility::block($this->movements($employeeId), $visible, 'internal_movement'),
             'movementAttributes' => self::MOVEMENT_ATTRIBUTES,
             // Every period + grade's matrix: the proposed grade picks the one
             // an assessment is scored against.
@@ -276,7 +325,10 @@ class EmployeeController extends Controller
             'canInputSuccession' => $user->can('input_successor_position'),
             // Data Access flags for this employee — drive the download buttons
             'canDownloadFacecard' => $this->scope->canAccess($user, (string) $employeeId, ...self::FACECARD_DOWNLOAD),
-            'canViewIdp' => $canViewIdp,
+            'canViewIdp' => $canViewIdp || $canManageIdp,
+            // Drives the IDP tab's add / edit actions — the same rule the
+            // Development Plan screen applies.
+            'canManageIdp' => $canManageIdp,
             'canDownloadIdp' => $this->scope->canAccess($user, (string) $employeeId, ...self::IDP_DOWNLOAD),
         ]));
     }

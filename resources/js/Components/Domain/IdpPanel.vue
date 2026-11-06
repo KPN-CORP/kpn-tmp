@@ -320,7 +320,9 @@ const typeOffList = computed(
 
 // Each section of the drawer turns "complete" once its required fields hold a
 // value, so progress through the cascade is visible in the step badges.
-const areaComplete = computed(() => !!form.competency_type && !!form.competency_name)
+const areaComplete = computed(
+    () => !!form.competency_type && !!form.competency_name && !!form.review_tools,
+)
 const programComplete = computed(() => !!form.development_program)
 // Both halves are required, so the step is complete only once both are in.
 const targetComplete = computed(() => form.target !== '' && !!form.uom)
@@ -436,6 +438,7 @@ const missingRequired = computed(() => {
     const missing: string[] = []
     if (!form.competency_type) missing.push(t.value.idp.form.type)
     if (!form.competency_name) missing.push(t.value.idp.form.competencyName)
+    if (!form.review_tools) missing.push(t.value.idp.form.reviewTools)
     if (!form.development_program) missing.push(t.value.idp.form.program)
     if (form.target === '') missing.push(t.value.idp.form.target)
     if (!form.uom) missing.push(t.value.idp.form.uom)
@@ -1272,13 +1275,10 @@ defineExpose({ openUpload })
                         </p>
                     </div>
 
-                    <!-- Review tools — optional -->
+                    <!-- Review tools -->
                     <div>
                         <label class="mb-1.5 flex items-center gap-2 text-sm font-medium text-slate-700">
-                            {{ t.idp.form.reviewTools }}
-                            <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                                {{ t.idp.form.optional }}
-                            </span>
+                            {{ t.idp.form.reviewTools }} <span class="text-red-500">*</span>
                         </label>
                         <SearchableSelect
                             :model-value="form.review_tools"
@@ -1607,7 +1607,7 @@ defineExpose({ openUpload })
                     class="rounded-md border border-border px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
                     @click="chain.open = false"
                 >
-                    {{ t.approvalFlow.cancel }}
+                    {{ t.approvalFlow.close }}
                 </button>
             </template>
         </Drawer>

@@ -30,7 +30,32 @@ final class FacecardVisibility
         'successor_position' => ['view_successor_position', 'input_successor_position'],
         'priority_dev' => ['view_priority_dev', 'input_competency_assessment'],
         'proposed_grade' => ['view_proposed_grade', 'input_competency_assessment'],
+        // The corporate profile blocks. Each is a whole table on the profile,
+        // withheld as a block rather than row by row.
+        'performance_grade' => ['view_performance_grade'],
+        'formal_education' => ['view_formal_education'],
+        'work_experience' => ['view_work_experience'],
+        'training_history' => ['view_training_history'],
+        'internal_movement' => ['view_internal_movement'],
     ];
+
+    /**
+     * The `view_*` half of {@see FIELDS}: the permissions that exist purely to
+     * reveal a facecard item. The `input_*` ones are left out — they are
+     * editing rights that happen to imply the read, and offering them as
+     * "show this item" would grant far more than it says.
+     *
+     * @return list<string>
+     */
+    public static function viewPermissions(): array
+    {
+        return collect(self::FIELDS)
+            ->flatten()
+            ->filter(fn (string $name) => str_starts_with($name, 'view_'))
+            ->unique()
+            ->values()
+            ->all();
+    }
 
     /**
      * @return array<string, bool> field => visible
@@ -43,27 +68,48 @@ final class FacecardVisibility
     }
 
     /**
-     * Blank the 9-box mapping (potential + talent box) on each appraisal. The
-     * corporate PA grade stays: it is not part of the talent mapping.
+     * Blank the 9-box mapping (potential + talent box) on each appraisal, and
+     * the corporate performance grade. They are separate items: the mapping is
+     * this app's, the grade is the corporate appraisal's, and a role may well
+     * be allowed one without the other.
      *
      * @param  array<string, bool>  $visible
      */
     public static function appraisals(Collection $appraisals, array $visible): Collection
     {
-        if ($visible['nine_box']) {
+        $hideBox = ! ($visible['nine_box'] ?? false);
+        $hideGrade = ! ($visible['performance_grade'] ?? false);
+
+        if (! $hideBox && ! $hideGrade) {
             return $appraisals;
         }
 
-        return $appraisals->map(function ($a) {
+        return $appraisals->map(function ($a) use ($hideBox, $hideGrade) {
+            $blank = array_merge(
+                $hideBox ? ['potential' => null, 'talent_box' => null] : [],
+                $hideGrade ? ['grade' => null] : [],
+            );
+
             if (is_array($a)) {
-                return array_merge($a, ['potential' => null, 'talent_box' => null]);
+                return array_merge($a, $blank);
             }
 
-            $a->potential = null;
-            $a->talent_box = null;
+            foreach ($blank as $field => $value) {
+                $a->{$field} = $value;
+            }
 
             return $a;
         });
+    }
+
+    /**
+     * A corporate profile table, withheld as a whole.
+     *
+     * @param  array<string, bool>  $visible
+     */
+    public static function block(mixed $rows, array $visible, string $field): mixed
+    {
+        return ($visible[$field] ?? false) ? $rows : collect();
     }
 
     /**

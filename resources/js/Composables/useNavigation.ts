@@ -6,7 +6,9 @@ import { navigation, type NavFlag } from '@/Config/navigation'
 export interface ResolvedNavChild {
     label: string
     href: string
-    matchPrefix?: boolean
+    /** Path prefixes this item claims — see `NavChild.owns`. */
+    owns?: string[]
+    ownsPriority?: number
 }
 
 export interface ResolvedNavItem {
@@ -36,10 +38,16 @@ export function useNavigation() {
         const can = (permission?: string) => !permission || permissions.includes(permission)
 
         // Gates that are a fact about the user rather than a permission.
-        const auth = page.props.auth as { has_team?: boolean; has_employee?: boolean } | undefined
+        const auth = page.props.auth as {
+            has_team?: boolean
+            can_view_own_idp?: boolean
+            can_view_own_facecard?: boolean
+        } | undefined
+
         const flags: Record<NavFlag, boolean> = {
             hasTeam: auth?.has_team === true,
-            hasEmployee: auth?.has_employee === true,
+            canViewOwnIdp: auth?.can_view_own_idp === true,
+            canViewOwnFacecard: auth?.can_view_own_facecard === true,
         }
         const has = (flag?: NavFlag) => !flag || flags[flag]
 
@@ -53,7 +61,8 @@ export function useNavigation() {
                     .map((child) => ({
                         label: t.value.nav[child.label],
                         href: child.href,
-                        matchPrefix: child.matchPrefix,
+                        owns: child.owns,
+                        ownsPriority: child.ownsPriority,
                     }))
 
                 const count = item.badge ? Number(page.props[item.badge] ?? 0) : 0

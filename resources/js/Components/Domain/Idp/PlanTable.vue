@@ -315,16 +315,10 @@ const countLabel = computed(() => {
             <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-300">
                 <i class="fa-regular fa-folder-open text-xl" />
             </div>
+            <!-- One Add plan button per model, in the header above. The empty
+                 state used to repeat it, which read as two buttons for the same
+                 action on a model with no plans yet. -->
             <p class="text-sm text-slate-400">{{ t.idp.noPlans }}</p>
-            <!-- <button
-                v-if="canEdit && model.can_add"
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
-                @click="emit('add')"
-            >
-                <i class="fa-solid fa-plus" />
-                {{ t.idp.addPlan }}
-            </button> -->
         </div>
 
         <!-- This model's own pager: paging the 70% block leaves the others put. -->

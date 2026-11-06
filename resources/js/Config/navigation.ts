@@ -19,7 +19,7 @@ import { route } from '@/Config/route'
  */
 
 /** Shared boolean flags a nav item may be gated on. */
-export type NavFlag = 'hasTeam' | 'hasEmployee'
+export type NavFlag = 'hasTeam' | 'canViewOwnIdp' | 'canViewOwnFacecard'
 
 /** Shared Inertia props a nav item may draw its badge count from. */
 export type NavBadge = 'pendingApprovals'
@@ -30,8 +30,29 @@ export interface NavChild {
     permission?: string
     /** Hidden unless this shared flag is true. */
     requires?: NavFlag
-    /** Also active on the pages beneath `href` (see the sidebar's isChildActive). */
-    matchPrefix?: boolean
+    /**
+     * Extra path prefixes this item OWNS: a detail or form page that has no
+     * menu entry of its own still highlights the list it belongs to. Usually
+     * the item's own `href` (the pages beneath it), sometimes a path
+     * elsewhere — the facecard profile lives at `/employee/{id}`, nowhere
+     * near `/facecard`.
+     *
+     * A path that IS another menu destination is never claimed this way; it
+     * belongs to that item (see the sidebar's `menuPaths`).
+     */
+    owns?: string[]
+    /**
+     * When two visible items claim the same prefix, the higher number wins.
+     *
+     * One detail page can be reached from two lists — a member's plan from
+     * My Account › Team and from Administration › Employee Data — and the URL
+     * does not say which. The tie is broken the same way the page's own Back
+     * button breaks it: an admin returns to the Administration list, so that
+     * item outranks the team one. Since the Administration item is only
+     * visible to someone holding the wide permission, the two can never
+     * disagree.
+     */
+    ownsPriority?: number
 }
 
 export interface NavItem {
@@ -69,11 +90,19 @@ export const navigation: NavItem[] = [
         label: 'idp',
         icon: 'fa-solid fa-seedling',
         children: [
-            { label: 'idpMine', href: route('idp.mine'), requires: 'hasEmployee' },
+            // Hidden when self-service is closed: the business withholds
+            // ic_view_idp and the item goes with it.
+            { label: 'idpMine', href: route('idp.mine'), requires: 'canViewOwnIdp' },
             // One team member's plan (`/idp/{id}`) belongs to this item too.
             // Only for someone who actually has subordinates — an employee with
             // no team would reach an empty list.
-            { label: 'idpTeam', href: route('idp.list'), matchPrefix: true, requires: 'hasTeam' },
+            {
+                label: 'idpTeam',
+                href: route('idp.list'),
+                // One member's plan at /idp/{id}.
+                owns: [route('idp.list')],
+                requires: 'hasTeam',
+            },
         ],
     },
     {
@@ -82,11 +111,18 @@ export const navigation: NavItem[] = [
         label: 'facecard',
         icon: 'fa-solid fa-id-card',
         children: [
-            { label: 'facecardMine', href: route('facecard.mine'), requires: 'hasEmployee' },
+            // Same switch, for the facecard: ic_view_facecard.
+            { label: 'facecardMine', href: route('facecard.mine'), requires: 'canViewOwnFacecard' },
             // One team member's profile (`/employee/{id}`) belongs to this item
             // too. Hidden for someone with no subordinates — they would reach
             // an empty list.
-            { label: 'facecardTeam', href: route('facecard.list'), requires: 'hasTeam' },
+            {
+                label: 'facecardTeam',
+                href: route('facecard.list'),
+                // A profile is served from /employee/{id}, not under /facecard.
+                owns: ['/employee'],
+                requires: 'hasTeam',
+            },
         ],
     },
 
@@ -96,17 +132,26 @@ export const navigation: NavItem[] = [
     // admin sees their unit rather than the company.
     {
         section: 'administration',
-        label: 'allIdp',
-        icon: 'fa-solid fa-list-ul',
-        href: route('idp.all'),
-        permission: 'view_all_idp',
-    },
-    {
-        section: 'administration',
-        label: 'allFacecard',
-        icon: 'fa-solid fa-address-book',
-        href: route('facecard.all'),
-        permission: 'view_all_facecard',
+        label: 'employeeData',
+        icon: 'fa-solid fa-users',
+        children: [
+            {
+                label: 'allIdp',
+                href: route('idp.all'),
+                // The same detail page the team item claims; an admin's Back
+                // button returns here, so the highlight does too.
+                owns: [route('idp.list')],
+                ownsPriority: 1,
+                permission: 'view_all_idp',
+            },
+            {
+                label: 'allFacecard',
+                href: route('facecard.all'),
+                owns: ['/employee'],
+                ownsPriority: 1,
+                permission: 'view_all_facecard',
+            },
+        ],
     },
     {
         section: 'administration',
@@ -121,6 +166,11 @@ export const navigation: NavItem[] = [
             {
                 label: 'masterDataCompetency',
                 href: route('master_data.competency'),
+                // The add / edit form is a page of its own
+                // (/master-data/competency/create and /{id}/edit). Safe beside
+                // the sibling /master-data/competency-type: that is a menu
+                // destination of its own, and it does not sit under this one.
+                owns: [route('master_data.competency')],
                 permission: 'manage_competency',
             },
             {
@@ -138,6 +188,10 @@ export const navigation: NavItem[] = [
             {
                 label: 'idpSettingDevelopmentModel',
                 href: route('idp.setting.development_model'),
+                // The package form is a page of its own under a DIFFERENT
+                // path (/idp-setting/packages/create and /{id}/edit), so it
+                // has to be named rather than prefix-matched from the list.
+                owns: ['/idp-setting/packages'],
                 permission: 'manage_development_model',
             },
             {

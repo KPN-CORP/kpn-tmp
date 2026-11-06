@@ -30,6 +30,11 @@ class RoleSeeder extends Seeder
             'view_successor_position',
             'view_priority_dev',
             'view_proposed_grade',
+            'view_performance_grade',
+            'view_formal_education',
+            'view_work_experience',
+            'view_training_history',
+            'view_internal_movement',
             'manage_competency_type',
             'manage_competency',
             'manage_master_implementation',
@@ -45,11 +50,25 @@ class RoleSeeder extends Seeder
         // With no scope set it applies to ALL users, granting each their own
         // (ic_*) and, for managers, their team's (pm_*) facecard/IDP access. Scope
         // it (e.g. to a business unit) to roll data access out per unit.
+        //
+        // THIS IS THE SELF-SERVICE SWITCH. Phase 1 of the rollout does not open
+        // an employee's own IDP or facecard to them: remove `ic_view_idp` and
+        // `ic_view_facecard` here (or untick them on the Roles screen) and the
+        // My Account › My Development Plan / My Facecard menu items disappear
+        // with them — they are gated on the capability, not on a separate flag,
+        // so opening self-service later is a role change rather than a release.
+        // `pm_*` is untouched either way, so a manager keeps their team.
         $selfService = Role::firstOrCreate(['name' => 'Employee (Self-Service)', 'guard_name' => 'web']);
         $selfService->forceFill(['is_data_access' => true])->save();
         $selfService->syncPermissions([
             'ic_view_facecard', 'ic_download_facecard', 'ic_view_idp', 'ic_download_idp',
             'pm_view_facecard', 'pm_download_facecard', 'pm_view_idp', 'pm_download_idp',
+            // The corporate profile blocks. Granted here so a plain employee
+            // keeps seeing what they always saw on a facecard — the per-item
+            // permissions exist so these can be WITHDRAWN per role, not so
+            // that turning them on becomes a rollout step.
+            'view_performance_grade', 'view_formal_education', 'view_work_experience',
+            'view_training_history', 'view_internal_movement',
         ]);
 
         $admin = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
@@ -92,6 +111,11 @@ class RoleSeeder extends Seeder
             'view_successor_position',
             'view_priority_dev',
             'view_proposed_grade',
+            'view_performance_grade',
+            'view_formal_education',
+            'view_work_experience',
+            'view_training_history',
+            'view_internal_movement',
             'manage_user_guide',
             'view_admin_guide',
         ]);
