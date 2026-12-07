@@ -18,10 +18,11 @@ class UserGuideController extends Controller
             'guides' => UserGuide::with('uploader:id,name')
                 ->latest()
                 ->get(['id', 'title', 'description', 'file_name', 'file_size', 'target_role', 'uploaded_by', 'created_at'])
-                // Only a PDF can actually be read in the browser; an Office
-                // file in an iframe is a blank frame or a download prompt, so
-                // the card offers View for PDFs and Download for the rest.
-                ->map(fn (UserGuide $guide) => $guide->setAttribute('viewable', $this->isPdf($guide))),
+                // Only a PDF or plain text can actually be read in the browser;
+                // an Office file in an iframe is a blank frame or a download
+                // prompt, so the card offers View for those two and Download
+                // for the rest.
+                ->map(fn (UserGuide $guide) => $guide->setAttribute('viewable', $this->inlineType($guide) !== null)),
             'canManage' => $request->user()->can('manage_user_guide'),
         ]);
     }
@@ -32,7 +33,7 @@ class UserGuideController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'target_role' => ['required', 'string', 'in:all,manager,admin'],
-            'file' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx', 'max:20480'],
+            'file' => ['required', 'file', 'mimes:pdf,txt,doc,docx,ppt,pptx', 'max:20480'],
         ]);
 
         $file = $request->file('file');
@@ -60,24 +61,34 @@ class UserGuideController extends Controller
 
     /**
      * Serve the file INLINE so it can be read in the page instead of being
-     * downloaded. Restricted to PDFs: nothing else in the accepted formats
-     * renders in a browser, and keeping the whitelist narrow means no uploaded
-     * file is ever served inline as something a browser would execute.
+     * downloaded. Restricted to PDF and plain text: nothing else in the
+     * accepted formats renders in a browser, and keeping the whitelist narrow
+     * — with the Content-Type set by us and `nosniff` — means no uploaded file
+     * is ever served inline as something a browser would execute (a .txt
+     * holding HTML still shows as text).
      */
     public function view(UserGuide $userGuide): StreamedResponse
     {
-        abort_unless($this->isPdf($userGuide), 404);
+        $type = $this->inlineType($userGuide);
+
+        abort_unless($type !== null, 404);
         abort_unless(Storage::disk('local')->exists($userGuide->file_path), 404);
 
         return Storage::disk('local')->response($userGuide->file_path, $userGuide->file_name, [
-            'Content-Type' => 'application/pdf',
+            'Content-Type' => $type,
             'Content-Disposition' => 'inline; filename="'.addslashes($userGuide->file_name).'"',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
-    private function isPdf(UserGuide $guide): bool
+    /** The Content-Type a guide is served inline as, or null when it cannot be viewed. */
+    private function inlineType(UserGuide $guide): ?string
     {
-        return strtolower(pathinfo((string) $guide->file_name, PATHINFO_EXTENSION)) === 'pdf';
+        return match (strtolower(pathinfo((string) $guide->file_name, PATHINFO_EXTENSION))) {
+            'pdf' => 'application/pdf',
+            'txt' => 'text/plain; charset=utf-8',
+            default => null,
+        };
     }
 
     public function destroy(UserGuide $userGuide): RedirectResponse

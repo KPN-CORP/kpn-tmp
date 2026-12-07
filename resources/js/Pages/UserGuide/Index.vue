@@ -6,6 +6,8 @@ import PageHeader from '@/Components/UI/PageHeader.vue'
 import Drawer from '@/Components/Domain/Drawer.vue'
 import UnsavedChangesDialog from '@/Components/Domain/UnsavedChangesDialog.vue'
 import SearchableSelect from '@/Components/UI/SearchableSelect.vue'
+import ClientTable, { type Column } from '@/Components/Domain/ClientTable.vue'
+import { formatDateTime } from '@/Composables/useDate'
 import { useLocale } from '@/Composables/useLocale'
 import { seedForm, useUnsavedGuard } from '@/Composables/useUnsavedGuard'
 import { route } from '@/Config/route'
@@ -21,7 +23,7 @@ interface Guide {
     target_role: string
     uploader?: { name: string } | null
     created_at: string
-    /** Server-decided: true only for a PDF, the one format a browser renders. */
+    /** Server-decided: true for a PDF or a .txt, the formats a browser renders. */
     viewable: boolean
 }
 
@@ -31,15 +33,43 @@ const props = defineProps<{
 }>()
 
 /**
- * The guide being read in the page. A PDF is shown in an iframe over the
- * list — the file is served inline by `user_guide.view`, so the browser's own
- * PDF viewer does the rendering (paging, zoom, search and print come free).
+ * The guide being read in the page. A PDF or .txt is shown in an iframe over
+ * the list — the file is served inline by `user_guide.view`, so the browser
+ * renders it (for a PDF its own viewer: paging, zoom, search and print).
  */
 const reading = ref<Guide | null>(null)
 
 const readingUrl = computed(() =>
     reading.value ? route('user_guide.view', reading.value.id) : '',
 )
+
+/** One row per guide; the search matches title, description, file name and audience. */
+const search = ref('')
+
+const filteredGuides = computed(() => {
+    const term = search.value.trim().toLowerCase()
+    if (!term) return props.guides
+    return props.guides.filter((guide) =>
+        [guide.title, guide.description, guide.file_name, guide.target_role]
+            .some((field) => (field ?? '').toLowerCase().includes(term)),
+    )
+})
+
+const columns = computed<Column[]>(() => [
+    { key: 'title', label: t.value.guide.guideTitle, sortable: true },
+    { key: 'target_role', label: t.value.guide.targetRole, sortable: true, thClass: 'w-36' },
+    { key: 'file_size', label: t.value.guide.size, thClass: 'w-24' },
+    { key: 'created_at', label: t.value.guide.uploaded, sortable: true, thClass: 'w-44' },
+    { key: 'actions', label: '', align: 'right', thClass: 'w-56' },
+])
+
+function fileIcon(guide: Guide): string {
+    const ext = guide.file_name.split('.').pop()?.toLowerCase()
+    if (ext === 'pdf') return 'fa-solid fa-file-pdf'
+    if (ext === 'doc' || ext === 'docx') return 'fa-solid fa-file-word'
+    if (ext === 'ppt' || ext === 'pptx') return 'fa-solid fa-file-powerpoint'
+    return 'fa-solid fa-file-lines'
+}
 
 const drawerOpen = ref(false)
 const dragOver = ref(false)
@@ -129,41 +159,90 @@ function remove(guide: Guide) {
             </template>
         </PageHeader>
 
-        <div v-if="guides.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="guide in guides" :key="guide.id" class="flex flex-col rounded-xl border border-border bg-white p-5 shadow-sm">
-                <div class="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-red-50 text-primary">
-                    <i class="fa-solid fa-file-lines" />
-                </div>
-                <h3 class="font-bold text-slate-800">{{ guide.title }}</h3>
-                <p class="mt-1 flex-1 text-sm text-slate-500">{{ guide.description || '—' }}</p>
-                <div class="mt-3 flex items-center justify-between text-xs text-slate-400">
-                    <span>{{ guide.file_size }} · {{ guide.target_role }}</span>
-                </div>
-                <div class="mt-4 flex items-center gap-2 border-t border-border pt-3">
-                    <button
-                        v-if="guide.viewable"
-                        type="button"
-                        class="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-hover"
-                        @click="reading = guide"
+        <section class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-5">
+                <h3 class="flex items-center gap-2 text-base font-semibold text-slate-800">
+                    {{ t.guide.guides }}
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                        {{ filteredGuides.length }}
+                    </span>
+                </h3>
+
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                    <input
+                        v-model="search"
+                        type="search"
+                        :placeholder="t.guide.searchPlaceholder"
+                        class="w-64 rounded-md border border-border bg-white py-2 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                     >
-                        <i class="fa-solid fa-eye" /> {{ t.guide.view }}
-                    </button>
-                    <a
-                        :href="route('user_guide.download', guide.id)"
-                        class="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
-                    >
-                        <i class="fa-solid fa-download" /> {{ t.guide.download }}
-                    </a>
-                    <button v-if="canManage" class="h-8 w-8 rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600" @click="remove(guide)">
-                        <i class="fa-solid fa-trash text-xs" />
-                    </button>
                 </div>
             </div>
-        </div>
 
-        <div v-else class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-400">
-            {{ t.guide.empty }}
-        </div>
+            <ClientTable
+                :columns="columns"
+                :rows="filteredGuides"
+                row-key="id"
+                :per-page="10"
+                :initial-sort="{ key: 'created_at', dir: 'desc' }"
+                :empty-text="guides.length ? t.guide.noMatch : t.guide.empty"
+                numbered
+            >
+                <template #cell-title="{ row }">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-primary">
+                            <i :class="fileIcon(row)" class="text-sm" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-slate-800">{{ row.title }}</p>
+                            <p v-if="row.description" class="mt-0.5 line-clamp-2 text-xs text-slate-500">{{ row.description }}</p>
+                            <p class="mt-0.5 truncate text-xs text-slate-400">{{ row.file_name }}</p>
+                        </div>
+                    </div>
+                </template>
+
+                <template #cell-target_role="{ value }">
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-600">{{ value }}</span>
+                </template>
+
+                <template #cell-file_size="{ value }">
+                    <span class="whitespace-nowrap text-sm text-slate-600">{{ value || '—' }}</span>
+                </template>
+
+                <template #cell-created_at="{ row }">
+                    <div class="whitespace-nowrap text-sm text-slate-600">{{ formatDateTime(row.created_at) }}</div>
+                    <div v-if="row.uploader?.name" class="text-xs text-slate-400">{{ row.uploader.name }}</div>
+                </template>
+
+                <template #cell-actions="{ row }">
+                    <div class="flex items-center justify-end gap-1.5">
+                        <button
+                            v-if="row.viewable"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-hover"
+                            @click="reading = row"
+                        >
+                            <i class="fa-solid fa-eye" /> {{ t.guide.view }}
+                        </button>
+                        <a
+                            :href="route('user_guide.download', row.id)"
+                            class="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
+                        >
+                            <i class="fa-solid fa-download" /> {{ t.guide.download }}
+                        </a>
+                        <button
+                            v-if="canManage"
+                            type="button"
+                            class="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                            :title="t.guide.delete"
+                            @click="remove(row)"
+                        >
+                            <i class="fa-solid fa-trash text-xs" />
+                        </button>
+                    </div>
+                </template>
+            </ClientTable>
+        </section>
 
         <!-- Reader: the PDF itself, full height, over the list -->
         <Teleport to="body">
@@ -224,7 +303,7 @@ function remove(guide: Guide) {
                             {{ t.guide.dropHint }}
                         </span>
                         <span class="text-xs text-slate-400">{{ t.guide.acceptedFormats }}</span>
-                        <input ref="fileInput" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" class="absolute inset-0 cursor-pointer opacity-0" @change="onFile">
+                        <input ref="fileInput" type="file" accept=".pdf,.txt,.doc,.docx,.ppt,.pptx" class="absolute inset-0 cursor-pointer opacity-0" @change="onFile">
                     </label>
 
                     <!-- Selected file preview -->
