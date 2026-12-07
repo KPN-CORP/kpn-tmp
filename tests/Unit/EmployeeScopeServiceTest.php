@@ -86,11 +86,21 @@ class EmployeeScopeServiceTest extends TestCase
 
     public function test_superadmin_sees_everyone_whatever_the_spelling(): void
     {
-        [$scope, $user] = $this->scenario([], [$this->role('superadmin')]);
+        [$scope, $user] = $this->scenario([['permissions' => ['ic_view_idp']]], [$this->role('superadmin')]);
 
         $query = $this->idp($scope, $user);
 
         $this->assertStringNotContainsString('where', strtolower($query->toSql()));
+    }
+
+    public function test_superadmin_without_the_own_record_permission_sees_everyone_else(): void
+    {
+        [$scope, $user] = $this->scenario([['permissions' => ['pm_view_idp']]], [$this->role('Superadmin')]);
+
+        $query = $this->idp($scope, $user);
+
+        $this->assertStringContainsString('!=', $query->toSql());
+        $this->assertSame([self::SELF], $query->getBindings());
     }
 
     public function test_nobody_reached_sees_nothing(): void
@@ -114,6 +124,21 @@ class EmployeeScopeServiceTest extends TestCase
         [$scope, $user] = $this->scenario([['permissions' => ['pm_view_idp']]]);
 
         $this->assertEqualsCanonicalizing(['E200', 'E201'], $this->idp($scope, $user)->getBindings());
+    }
+
+    public function test_team_access_with_no_team_sees_nothing(): void
+    {
+        // Regression: the team source added no clause when the user has no
+        // reportees, and the empty nested where() matched EVERY employee — so
+        // unticking ic_view_* still showed the user their own record.
+        [$scope, $user] = $this->scenario([['permissions' => ['pm_view_idp', 'pm_view_facecard']]]);
+        (new \ReflectionProperty($scope, 'teams'))->setValue($scope, [1 => []]);
+
+        $this->assertStringContainsString('1 = 0', $this->idp($scope, $user)->toSql());
+        $this->assertStringContainsString(
+            '1 = 0',
+            $scope->accessibleQuery($user, 'ic_view_facecard', 'pm_view_facecard')->toSql(),
+        );
     }
 
     public function test_team_access_lets_a_manager_see_but_not_manage(): void

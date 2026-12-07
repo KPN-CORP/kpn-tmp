@@ -115,6 +115,15 @@ class EmployeeScopeService
         $query = Employee::query();
 
         if ($this->isSuperadmin($user)) {
+            // Everyone — except their OWN record, which follows the Individual
+            // Contributor permission like it does for any other user: unticking
+            // ic_view_* / ic_download_* on the data-access role takes it away
+            // from a Superadmin too (decided 2026-12-07).
+            if (filled($user->employee_id)
+                && ! in_array($selfPermission, $this->effectiveDataPermissions($user))) {
+                $query->where('employee_id', '!=', $user->employee_id);
+            }
+
             return $query;
         }
 
@@ -131,7 +140,12 @@ class EmployeeScopeService
         $hasTeam = $includeTeam && in_array($teamPermission, $dataPermissions);
         $teamIds = $hasTeam ? $this->teamIds($user) : [];
 
-        if ($scopedRoles->isEmpty() && ! $hasSelf && ! $hasTeam) {
+        // Deny unless at least one source adds a clause below. Testing $hasTeam
+        // here was not enough: team access with NO reportees adds nothing, and
+        // an empty nested where() is dropped by the query builder — so a user
+        // holding only pm_view_* with no team matched EVERY employee (their own
+        // record included, which is how unticking ic_view_* appeared not to work).
+        if ($scopedRoles->isEmpty() && ! $hasSelf && $teamIds === []) {
             return $query->whereRaw('1 = 0');
         }
 
