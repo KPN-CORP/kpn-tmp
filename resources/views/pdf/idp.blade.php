@@ -9,6 +9,51 @@
      */
     $fmt = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d M Y') : '—';
 
+    /**
+     * A moment someone acted, in the reader's clock. Timestamps are stored in
+     * UTC (config app.timezone) and arrive as "Y-m-d H:i:s" with no zone, so
+     * they are parsed as UTC and shown in WIB — the time an approver actually
+     * clicked, not seven hours earlier.
+     */
+    $fmtTime = fn ($value) => $value
+        ? \Illuminate\Support\Carbon::parse($value, 'UTC')->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB'
+        : null;
+
+    /**
+     * Who signed each layer off, and when. Only layers that have acted are
+     * listed: a pending layer has no moment to show yet, and the status label
+     * beside it already says it is waiting.
+     */
+    $decisions = function (?array $approval) use ($fmtTime) {
+        return collect($approval['steps'] ?? [])
+            ->filter(fn ($step) => in_array($step['status'] ?? null, ['approved', 'rejected'], true) && ($step['acted_at'] ?? null))
+            ->map(fn ($step) => [
+                'label' => 'L'.$step['level'],
+                'verb' => $step['status'] === 'approved' ? 'Approved' : 'Rejected',
+                'name' => $step['acted_by_name'] ?: ($step['approver_name'] ?? $step['approver_id'] ?? '—'),
+                'at' => $fmtTime($step['acted_at']),
+                'ok' => $step['status'] === 'approved',
+            ])
+            ->values()
+            ->all();
+    };
+
+    /**
+     * A URL is one long unbroken string, and dompdf only wraps at spaces — CSS
+     * word-break is ignored, so the link ran past the cell and was cut off at
+     * the page edge. A zero-width space after each separator, and every 24
+     * characters inside a long run, gives the line breaker somewhere to break
+     * without changing what the reader sees. The href keeps the real URL.
+     */
+    $breakable = function (string $text) {
+        $zw = "\u{200B}";
+        $text = preg_replace('~([/?&=#._-])~u', '$1'.$zw, $text);
+
+        return preg_replace('~([^\s'.$zw.']{24})(?=[^\s'.$zw.'])~u', '$1'.$zw, $text);
+    };
+
+    $isUrl = fn (?string $value) => (bool) preg_match('~^https?://\S+$~i', trim((string) $value));
+
     $planningLabel = [
         'draft' => 'Not submitted',
         'pending' => 'Awaiting approval',
@@ -74,15 +119,17 @@
         .cycle .pill { float: right; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
         h2 { font-size: 12px; color: #111827; margin: 16px 0 6px; }
         h2 small { color: #9ca3af; font-weight: normal; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+        /* Fixed layout: the header's column widths are binding, so one long
+           value can never widen its column and push the table off the page. */
+        table { width: 100%; border-collapse: collapse; margin-bottom: 6px; table-layout: fixed; }
         th { background: #f9fafb; border: 1px solid #e5e7eb; padding: 5px; text-align: left;
              font-size: 9px; text-transform: uppercase; color: #6b7280; }
         td { border: 1px solid #e5e7eb; padding: 5px; vertical-align: top; }
         .muted { color: #9ca3af; }
-        /* An evidence link is one long unspaced string. Without this it runs
-           past the cell and is cut off by the page edge, which is how a
-           perfectly good Google Sheets URL reached an approver unreadable. */
-        .break { word-wrap: break-word; word-break: break-all; }
+        .break { word-wrap: break-word; }
+        a.link { color: #2563eb; text-decoration: none; }
+        .signoff { margin-top: 4px; font-size: 8.5px; color: #4b5563; line-height: 1.35; }
+        .signoff .who { color: #111827; }
         .state { font-size: 9px; text-transform: uppercase; letter-spacing: .03em; }
         .ok { color: #047857; }
         .wait { color: #b45309; }
@@ -107,6 +154,18 @@
                 &middot; {{ $fmt($planning['package']['start_date']) }} –
                 {{ $planning['package']['end_date'] ? $fmt($planning['package']['end_date']) : '…' }}
             </span>
+        @endif
+        {{-- Who approved the plan set, and when. The planning approval covers
+             the whole set, so it is stated once here rather than per row. --}}
+        @php $planDecisions = $decisions($planning['approval'] ?? null); @endphp
+        @if(count($planDecisions))
+            <div class="signoff">
+                @foreach($planDecisions as $d)
+                    <span class="{{ $d['ok'] ? 'ok' : 'bad' }}">{{ $d['label'] }} {{ $d['verb'] }}</span>
+                    &middot; <span class="who">{{ $d['name'] }}</span> &middot; {{ $d['at'] }}
+                    @unless($loop->last)<br>@endunless
+                @endforeach
+            </div>
         @endif
     </div>
 
@@ -152,7 +211,7 @@
                             {{-- When it was signed off, so this column reads like the
                                  result one beside it rather than a bare "APPROVED". --}}
                             @if($stage['planning_approved_at'] ?? null)
-                                <br>{{ $fmt($stage['planning_approved_at']) }}
+                                <br>{{ $fmtTime($stage['planning_approved_at']) }}
                             @endif
                         </td>
                         <td>
@@ -166,7 +225,23 @@
                                 <br><strong>{{ $achieved($plan) }}</strong>
                             @endif
                             @if($plan['result_evidence'])
-                                <br><span class="muted break">{{ $plan['result_evidence'] }}</span>
+                                <br>
+                                @if($isUrl($plan['result_evidence']))
+                                    <a class="link break" href="{{ trim($plan['result_evidence']) }}">{{ $breakable(trim($plan['result_evidence'])) }}</a>
+                                @else
+                                    <span class="muted break">{{ $breakable($plan['result_evidence']) }}</span>
+                                @endif
+                            @endif
+                            {{-- Who signed the result off, layer by layer, and when. --}}
+                            @php $resultDecisions = $decisions($result['approval'] ?? null); @endphp
+                            @if(count($resultDecisions))
+                                <div class="signoff">
+                                    @foreach($resultDecisions as $d)
+                                        <span class="{{ $d['ok'] ? 'ok' : 'bad' }}">{{ $d['label'] }} {{ $d['verb'] }}</span>
+                                        &middot; <span class="who">{{ $d['name'] }}</span><br>{{ $d['at'] }}
+                    @unless($loop->last)<br>@endunless
+                                    @endforeach
+                                </div>
                             @endif
                         </td>
                     </tr>
@@ -176,6 +251,6 @@
         @endif
     @endforeach
 
-    <div class="footer">Generated {{ now()->format('d M Y H:i') }}</div>
+    <div class="footer">Generated {{ now('Asia/Jakarta')->format('d M Y H:i') }} WIB</div>
 </body>
 </html>
