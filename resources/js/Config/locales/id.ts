@@ -1260,6 +1260,8 @@ const id: LocaleMessages = {
         // Ekspor zip di latar belakang (daftar Facecard / IDP).
         exportFailed: 'Gagal memulai ekspor.',
         exportLost: 'Koneksi ke proses ekspor terputus.',
+        exportQueued: 'Menunggu antrean…',
+        exportStalled: 'Ekspor masih menunggu diproses oleh worker latar belakang. Jika tidak berubah, queue worker di server kemungkinan tidak berjalan — silakan hubungi administrator.',
 
         // Konfirmasi perubahan yang belum disimpan, dipakai semua form drawer.
         discardTitle: 'Buang perubahan?',

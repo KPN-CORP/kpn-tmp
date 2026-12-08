@@ -228,7 +228,8 @@ function startBulkDownload() {
                     @click="startBulkDownload"
                 >
                     <i :class="bulk.running ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-file-zipper'" class="text-xs" />
-                    <template v-if="bulk.running">{{ t.idp.preparing }} {{ bulk.progress }}%</template>
+                    <template v-if="bulk.running && bulk.queued">{{ t.common.exportQueued }}</template>
+                    <template v-else-if="bulk.running">{{ t.idp.preparing }} {{ bulk.progress }}%</template>
                     <template v-else-if="selected.length">{{ t.idp.downloadSelected }} ({{ selected.length }})</template>
                     <template v-else>{{ t.idp.bulkDownload }}</template>
                 </button>
@@ -237,6 +238,13 @@ function startBulkDownload() {
 
         <p v-if="bulk.error" class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {{ bulk.error }}
+        </p>
+        <p
+            v-else-if="bulk.stalled"
+            class="mb-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+        >
+            <i class="fa-solid fa-hourglass-half mt-0.5 text-xs" />
+            {{ t.common.exportStalled }}
         </p>
 
         <!-- Filters -->

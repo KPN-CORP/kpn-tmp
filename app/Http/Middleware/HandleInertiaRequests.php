@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ApprovalNotification;
+use App\Models\Employee;
 use App\Models\User;
 use App\Services\ApprovalChainService;
 use App\Services\EmployeeScopeService;
@@ -211,29 +212,36 @@ class HandleInertiaRequests extends Middleware
         // Read on every full page load and costs several cross-database
         // queries; it changes only when a chain, a role or the corporate
         // manager changes. AccessCache is flushed on the first two.
-        return AccessCache::remember('has-team:'.$user->getKey(), fn () => $this->computeHasTeam($user));
+        return AccessCache::remember('has-team:v2:'.$user->getKey(), fn () => $this->computeHasTeam($user));
     }
 
+    /**
+     * Whether the user manages anyone: named on someone's approval chain, or a
+     * corporate manager (manager_l1/l2, or the master's direct-reportee list)
+     * of someone.
+     *
+     * Roles play no part. A wide role used to count too, back when the Team
+     * list doubled as the admin's list; that view is Employee Data now, and the
+     * Team lists only ever show people the user manages - so a Superadmin with
+     * no reports would just reach an empty list.
+     */
     private function computeHasTeam(User $user): bool
     {
+        $employeeId = (string) $user->employee_id;
 
-        if (app(ApprovalChainService::class)->hasSubordinates((string) $user->employee_id)) {
+        if (app(ApprovalChainService::class)->hasSubordinates($employeeId)) {
             return true;
         }
 
-        if (! method_exists($user, 'roles') || $user->roles->isEmpty()) {
-            return false;
-        }
-
         try {
-            return app(EmployeeScopeService::class)
-                ->accessibleQuery($user, 'ic_view_idp', 'pm_view_idp')
-                ->where('employee_id', '!=', $user->employee_id)
-                ->exists();
+            $reportees = (Employee::find($employeeId)
+                ?? (new Employee)->forceFill(['employee_id' => $employeeId]))->reporteeIds();
         } catch (\Throwable) {
             // kpncorp unreachable - the shell must still render.
             return false;
         }
+
+        return array_diff($reportees, [$employeeId]) !== [];
     }
 
     /**

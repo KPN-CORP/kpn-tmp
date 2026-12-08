@@ -1271,6 +1271,8 @@ export default {
         // Background zip exports (Facecard / IDP lists).
         exportFailed: 'Failed to start export.',
         exportLost: 'Lost connection to the export job.',
+        exportQueued: 'Waiting in queue…',
+        exportStalled: 'The export is still waiting for the background worker to pick it up. If this does not change, the queue worker on the server may not be running — please contact the administrator.',
 
         // Unsaved-changes prompt, shared by every drawer form.
         discardTitle: 'Discard changes?',
