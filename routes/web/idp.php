@@ -11,14 +11,22 @@ use Illuminate\Support\Facades\Route;
  * Visibility is enforced per employee in the service, so no permission gate.
  */
 
+// Administration -> Employee Data -> Development Plan: every employee in the
+// user's scope. Kept off /idp (the team list) so the two screens never share
+// a path — see the facecard routes for the same split.
+Route::prefix('employee-data/idp')
+    ->middleware('permission:view_all_idp')
+    ->name('idp.all')
+    ->group(function () {
+        Route::get('/', [IdpController::class, 'all']);
+        // One employee's plan, opened from that list. Writes still post to the
+        // /idp/{employeeId}/... endpoints below; only the page URL differs.
+        Route::get('{employeeId}', [IdpController::class, 'show'])->name('.show');
+    });
+
 Route::prefix('idp')->name('idp.')->group(function () {
     // My Account -> Team Development Plan: the people this user manages.
     Route::get('/', [IdpController::class, 'index'])->name('list');
-
-    // Administration -> Development Plan: every employee in the user's scope.
-    Route::get('all', [IdpController::class, 'all'])
-        ->middleware('permission:view_all_idp')
-        ->name('all');
 
     // Queued zip of every visible employee's IDP; the page polls status.
     Route::prefix('bulk-download')->name('bulk_')->group(function () {

@@ -491,7 +491,6 @@ const id: LocaleMessages = {
             endBeforeStart: 'Tanggal selesai mendahului tanggal mulai.',
             stillNeeded: 'Masih perlu diisi:',
             neededToSubmit: 'Perlu diisi untuk mengirim (draf tetap bisa disimpan tanpa ini):',
-            errorSummary: 'Perbaiki hal berikut sebelum menyimpan:',
             discardMessage: 'Rencana ini memiliki perubahan yang belum disimpan. Menutup sekarang akan menghilangkannya.',
             cancel: 'Batal',
             save: 'Simpan',
@@ -1242,6 +1241,10 @@ const id: LocaleMessages = {
         // ringkasan kesalahan formulir sedang berada.
         saveFailedOne: 'Gagal menyimpan: ada 1 isian yang perlu diperbaiki.',
         saveFailed: 'Gagal menyimpan: ada {n} isian yang perlu diperbaiki.',
+        errorSummaryTitle: 'Beberapa isian perlu diperbaiki',
+        errorSummaryHintOne: 'Perbaiki isian ini, lalu simpan lagi.',
+        errorSummaryHint: 'Perbaiki {n} isian ini, lalu simpan lagi.',
+        errorSummaryClose: 'Oke, perbaiki',
         empty: 'Belum ada data',
         loading: 'Memuat…',
 

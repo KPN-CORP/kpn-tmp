@@ -42,6 +42,10 @@ class RenderPdfBatch implements ShouldQueue
         $status = JobStatus::find($this->jobStatusId);
         if (! $status) {
             // The export was cleared away; stop the rest of the chain too.
+            // delete() alone does not: Laravel still dispatches the next link
+            // of a chain after a deleted job, so a cancelled export would run
+            // every remaining batch as a no-op. Emptying the chain is what ends it.
+            $this->chained = [];
             $this->delete();
 
             return;

@@ -38,7 +38,7 @@ function currentPath() {
 // Every path the menu itself owns, wherever it sits. A path that IS another
 // menu item belongs to that item and to nothing else — which is what stops a
 // prefix match claiming it. The set has to span the whole menu, not one
-// parent's children: `/idp/all` lives under Administration › Employee Data
+// parent's children: `/employee-data/idp` lives under Administration › Employee Data
 // while `/idp` lives under My Account › Development Plan, so a siblings-only
 // check left Team Development Plan highlighted on the Administration screen.
 const menuPaths = computed(
@@ -82,7 +82,7 @@ const owners = computed(() => {
 // prefix (`/idp-setting` vs `/idp-setting/development-model`), so prefix
 // matching by default would light up more than one. A claimed prefix never
 // swallows a path that IS another menu destination — that is what keeps
-// `/idp/my` and `/idp/all` with their own items rather than with Team.
+// `/idp/my` with its own item rather than with Team.
 function under(url: string, prefix: string) {
     return url === prefix || url.startsWith(prefix + '/')
 }

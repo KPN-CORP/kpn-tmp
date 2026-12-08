@@ -18,6 +18,7 @@ import { router, useForm } from '@inertiajs/vue3'
 import Drawer from '@/Components/Domain/Drawer.vue'
 import ConfirmDialog from '@/Components/Domain/ConfirmDialog.vue'
 import UnsavedChangesDialog from '@/Components/Domain/UnsavedChangesDialog.vue'
+import ErrorSummaryDialog from '@/Components/Domain/ErrorSummaryDialog.vue'
 import SearchableSelect, { type Option } from '@/Components/UI/SearchableSelect.vue'
 import FormSection from '@/Components/UI/FormSection.vue'
 import DateInput from '@/Components/UI/DateInput.vue'
@@ -673,11 +674,16 @@ watch(
     },
 )
 
+// A rejected save lists what failed in a pop-up, over wherever the user has
+// scrolled to — the fields run down a long drawer.
+const showErrors = ref(false)
+
 function submitPlan() {
     const opts = {
         preserveScroll: true,
         preserveState: true,
         onSuccess: () => closeModal(),
+        onError: () => (showErrors.value = true),
     }
     if (editingId.value) {
         form.put(route('idp.update', editingId.value), opts)
@@ -1143,21 +1149,6 @@ defineExpose({ openUpload })
                     </span>
                 </div>
 
-                <!-- Everything that failed validation, gathered at the top: the
-                     fields themselves are spread down a scrolling drawer, so a
-                     rejected save used to look like nothing happened. -->
-                <div v-if="errorList.length" data-error-summary class="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                    <p class="flex items-center gap-2 text-sm font-semibold text-red-800">
-                        <i class="fa-solid fa-circle-exclamation text-xs" />
-                        {{ t.idp.form.errorSummary }}
-                    </p>
-                    <ul class="mt-2 space-y-1 pl-6 text-xs text-red-700">
-                        <li v-for="item in errorList" :key="item.key" class="list-disc">
-                            <span class="font-medium">{{ item.label }}:</span> {{ item.message }}
-                        </li>
-                    </ul>
-                </div>
-
                 <!-- Step 1 — what this plan develops -->
                 <FormSection
                     :step="1"
@@ -1618,6 +1609,11 @@ defineExpose({ openUpload })
             :message="t.idp.form.discardMessage"
             @confirm="discardPlan"
             @close="confirmingPlan = false"
+        />
+        <ErrorSummaryDialog
+            :show="showErrors"
+            :items="errorList"
+            @close="showErrors = false"
         />
         <UnsavedChangesDialog :show="confirmingUpload" @confirm="discardUpload" @close="confirmingUpload = false" />
 

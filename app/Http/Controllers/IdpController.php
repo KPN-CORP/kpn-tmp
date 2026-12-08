@@ -300,6 +300,9 @@ class IdpController extends Controller
             [
                 'employee' => new EmployeeResource($employee),
                 'canManage' => $canManage,
+                // Which list this plan was opened from (`team` | `all`): the
+                // Back link and the reload URL follow from it.
+                'listContext' => $request->routeIs('idp.all.show') ? 'all' : 'team',
             ],
             // It always shows the active cycle, so there is no closed-cycle case.
             $this->idp->manageData($employeeId, $user, canManage: $canManage),

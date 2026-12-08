@@ -20,8 +20,14 @@ use Illuminate\Support\Facades\Bus;
  */
 final class BulkPdfExport
 {
-    /** Employees rendered per job. Small enough to finish far inside the timeout. */
-    public const BATCH = 15;
+    /**
+     * Employees rendered per job, per kind. Each job pays a fixed cost to start
+     * (a fresh process under `queue:listen`, the DB connections, the scope
+     * lookups), so a batch should be as large as still finishes far inside the
+     * 80 s timeout. A facecard renders in ≈45 ms (core font, see its blade), so
+     * 100 take ≈5 s; an IDP PDF is heavier (DejaVu, several pages) at ≈0.3 s+.
+     */
+    public const BATCH = ['facecard' => 100, 'idp' => 15];
 
     /**
      * Per kind: the renderer, where the finished zip is written (the bulk-file
@@ -51,7 +57,7 @@ final class BulkPdfExport
         $jobs = [];
         $done = 0;
 
-        foreach (array_chunk($employeeIds, self::BATCH) as $batch) {
+        foreach (array_chunk($employeeIds, self::BATCH[$kind]) as $batch) {
             $jobs[] = new RenderPdfBatch($kind, $jobStatusId, $batch, $done, $total, $visible);
             $done += count($batch);
         }

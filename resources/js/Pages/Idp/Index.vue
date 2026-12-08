@@ -59,6 +59,10 @@ const state = reactive({
     per_page: props.employees.per_page,
 })
 
+// Search / filter / sort / page reloads stay on the screen they came from:
+// the team list and the Employee Data list render this same page.
+const listUrl = computed(() => route(props.team ? 'idp.list' : 'idp.all'))
+
 const columns: Column[] = [
     { key: 'select', label: '', sortable: false, thClass: 'w-10', tdClass: 'w-10' },
     { key: 'employee_id', label: t.value.facecard.table.id, tdClass: 'text-slate-400' },
@@ -125,7 +129,7 @@ function toggleAllOnPage() {
 
 function reload() {
     router.get(
-        route('idp.list'),
+        listUrl.value,
         {
             search: state.search || undefined,
             business_unit: state.business_unit || undefined,
@@ -141,7 +145,7 @@ function reload() {
 
 function changeSort(sort: Sort) {
     router.get(
-        route('idp.list'),
+        listUrl.value,
         {
             search: state.search || undefined,
             business_unit: state.business_unit || undefined,
@@ -322,7 +326,7 @@ function startBulkDownload() {
             </template>
             <template #cell-action="{ row }">
                 <Link
-                    :href="route('idp.show', { employeeId: row.employee_id })"
+                    :href="route(team ? 'idp.show' : 'idp.all.show', { employeeId: row.employee_id })"
                     class="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
                 >
                     <i class="fa-solid fa-seedling" />

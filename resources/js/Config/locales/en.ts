@@ -490,7 +490,6 @@ export default {
             endBeforeStart: 'The end date is before the start date.',
             stillNeeded: 'Still needed:',
             neededToSubmit: 'Needed to submit (a draft saves without them):',
-            errorSummary: 'Please fix the following before saving:',
             discardMessage: 'This plan has unsaved changes. Closing now will lose them.',
             cancel: 'Cancel',
             save: 'Save',
@@ -1253,6 +1252,10 @@ export default {
         // error summary happens to be scrolled to.
         saveFailedOne: 'Could not save: one field needs fixing.',
         saveFailed: 'Could not save: {n} fields need fixing.',
+        errorSummaryTitle: 'Some fields need your attention',
+        errorSummaryHintOne: 'Fix this field, then save again.',
+        errorSummaryHint: 'Fix these {n} fields, then save again.',
+        errorSummaryClose: 'OK, fix them',
         empty: 'Nothing to show yet',
         loading: 'Loading…',
 

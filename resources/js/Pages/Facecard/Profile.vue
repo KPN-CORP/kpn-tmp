@@ -20,11 +20,6 @@ import type { AssessmentPlanOptions, DevelopmentModelView, IdpOptions, PlanningS
 const { t } = useLocale()
 const { can } = usePermission()
 
-/**
- * Back to whichever list they came from — the company-wide one for an admin,
- * otherwise their team's.
- */
-const backHref = computed(() => (can('view_all_facecard') ? route('facecard.all') : route('facecard.list')))
 
 interface Employee {
     employee_id: string
@@ -73,6 +68,8 @@ interface Movement {
 }
 
 const props = defineProps<{
+    /** Which list this profile was opened from — decided by its URL. */
+    listContext: 'mine' | 'team' | 'all'
     employee: { data: Employee }
     photoUrl: string | null
     formalEducations: Array<Record<string, any>>
@@ -123,6 +120,23 @@ const props = defineProps<{
 }>()
 
 const emp = props.employee.data
+
+/**
+ * Back to the list this profile was opened from: Employee Data's, the team's,
+ * or — on My Facecard, which has no list of its own — the same rule as before.
+ */
+const backHref = computed(() => {
+    if (props.listContext === 'all') return route('facecard.all')
+    if (props.listContext === 'team') return route('facecard.list')
+    return can('view_all_facecard') ? route('facecard.all') : route('facecard.list')
+})
+
+/** This page's own URL, so an IDP-tab reload stays on the same screen. */
+const profileUrl = computed(() => {
+    if (props.listContext === 'all') return route('facecard.all.show', emp.employee_id)
+    if (props.listContext === 'mine') return route('facecard.mine')
+    return route('facecard.show', emp.employee_id)
+})
 
 // Face Card / IDP tab switch (rendered on the same page, like the legacy).
 const tab = ref<'facecard' | 'idp'>('facecard')
@@ -614,7 +628,7 @@ function deletePhoto() {
                 :planning="planning"
                 :progress="progress"
                 :assessment-options="idpAssessmentOptions"
-                :reload-url="route('employee.profile', emp.employee_id)"
+                :reload-url="profileUrl"
                 :can-edit="!!canManageIdp"
             />
         </div>

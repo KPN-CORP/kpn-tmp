@@ -5,7 +5,6 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 import PageHeader from '@/Components/UI/PageHeader.vue'
 import IdpPanel from '@/Components/Domain/IdpPanel.vue'
 import DownloadMenu from '@/Components/Domain/Idp/DownloadMenu.vue'
-import { usePermission } from '@/Composables/usePermission'
 import { useLocale } from '@/Composables/useLocale'
 import { route } from '@/Config/route'
 import type {
@@ -19,15 +18,9 @@ import type {
 
 const { t } = useLocale()
 
-/**
- * Back to whichever list they came from. An admin reaching this page from
- * Administration > Development Plan should not be dropped on their own
- * (possibly empty) team list.
- */
-const { can } = usePermission()
-const backHref = computed(() => (can('view_all_idp') ? route('idp.all') : route('idp.list')))
-
 const props = defineProps<{
+    /** Which list this plan was opened from — decided by its URL. */
+    listContext: 'team' | 'all'
     employee: { data: { employee_id: string; fullname: string; designation_name: string | null } }
     developmentModels: DevelopmentModelView[]
     options: IdpOptions
@@ -41,6 +34,14 @@ const props = defineProps<{
      */
     canManage?: boolean
 }>()
+
+/** Back to the list this plan was opened from. */
+const backHref = computed(() => route(props.listContext === 'all' ? 'idp.all' : 'idp.list'))
+
+/** This page's own URL, so a reload stays on the same screen. */
+const pageUrl = computed(() =>
+    route(props.listContext === 'all' ? 'idp.all.show' : 'idp.show', props.employee.data.employee_id),
+)
 
 const emp = props.employee.data
 </script>
@@ -72,7 +73,7 @@ const emp = props.employee.data
             :planning="planning"
             :progress="progress"
             :assessment-options="idpAssessmentOptions"
-            :reload-url="route('idp.show', emp.employee_id)"
+            :reload-url="pageUrl"
         />
     </AppLayout>
 </template>

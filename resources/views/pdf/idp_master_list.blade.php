@@ -59,7 +59,7 @@
 
     <div class="header">
         <h1>IDP Master Data Reference</h1>
-        <div class="publish-date">Generated on {{ now()->format('d F Y, H:i') }}</div>
+        <div class="publish-date">Generated on {{ now('Asia/Jakarta')->format('d F Y, H:i') }} WIB</div>
     </div>
 
     <h2>Instructions for Import IDP</h2>

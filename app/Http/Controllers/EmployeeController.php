@@ -268,6 +268,13 @@ class EmployeeController extends Controller
             : [];
 
         return Inertia::render('Facecard/Profile', array_merge($idp, [
+            // Which list this profile was opened from — its Back link and its
+            // reload URL follow from it (`mine` | `team` | `all`).
+            'listContext' => match (true) {
+                $request->routeIs('facecard.all.show') => 'all',
+                $request->routeIs('facecard.mine') => 'mine',
+                default => 'team',
+            },
             'employee' => new EmployeeResource($employee),
             'photoUrl' => $this->photoUrl($employeeId),
             'formalEducations' => FacecardVisibility::block($this->safeGet(fn () => FormalEducation::where('employee_id', $employeeId)

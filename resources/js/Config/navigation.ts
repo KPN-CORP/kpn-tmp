@@ -113,14 +113,14 @@ export const navigation: NavItem[] = [
         children: [
             // Same switch, for the facecard: ic_view_facecard.
             { label: 'facecardMine', href: route('facecard.mine'), requires: 'canViewOwnFacecard' },
-            // One team member's profile (`/employee/{id}`) belongs to this item
+            // One team member's profile (`/facecard/{id}`) belongs to this item
             // too. Hidden for someone with no subordinates — they would reach
             // an empty list.
             {
                 label: 'facecardTeam',
                 href: route('facecard.list'),
-                // A profile is served from /employee/{id}, not under /facecard.
-                owns: ['/employee'],
+                // One member's profile at /facecard/{id}.
+                owns: [route('facecard.list')],
                 requires: 'hasTeam',
             },
         ],
@@ -138,17 +138,16 @@ export const navigation: NavItem[] = [
             {
                 label: 'allIdp',
                 href: route('idp.all'),
-                // The same detail page the team item claims; an admin's Back
-                // button returns here, so the highlight does too.
-                owns: [route('idp.list')],
-                ownsPriority: 1,
+                // One employee's plan at /employee-data/idp/{id} — its own
+                // path, so it never competes with the team item.
+                owns: [route('idp.all')],
                 permission: 'view_all_idp',
             },
             {
                 label: 'allFacecard',
                 href: route('facecard.all'),
-                owns: ['/employee'],
-                ownsPriority: 1,
+                // One employee's profile at /employee-data/facecard/{id}.
+                owns: [route('facecard.all')],
                 permission: 'view_all_facecard',
             },
         ],

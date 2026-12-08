@@ -51,6 +51,10 @@ const state = reactive({
     per_page: props.employees.per_page,
 })
 
+// Search / filter / sort / page reloads stay on the screen they came from:
+// the team list and the Employee Data list render this same page.
+const listUrl = computed(() => route(props.team ? 'facecard.list' : 'facecard.all'))
+
 // Priority for Development comes from the latest competency assessment, which
 // lives in the app database while the list is a corporate query — so the column
 // cannot be server-sorted, and it is absent entirely (not blank) for a viewer
@@ -97,7 +101,7 @@ function toggleAllOnPage() {
 
 function reload(resetPage = true) {
     router.get(
-        route('facecard.list'),
+        listUrl.value,
         {
             search: state.search || undefined,
             business_unit: state.business_unit || undefined,
@@ -114,7 +118,7 @@ function reload(resetPage = true) {
 
 function changeSort(sort: Sort) {
     router.get(
-        route('facecard.list'),
+        listUrl.value,
         {
             search: state.search || undefined,
             business_unit: state.business_unit || undefined,
@@ -313,7 +317,7 @@ function startBulkDownload() {
             </template>
             <template #cell-action="{ row }">
                 <Link
-                    :href="route('employee.profile', row.employee_id)"
+                    :href="route(team ? 'facecard.show' : 'facecard.all.show', row.employee_id)"
                     class="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-white"
                 >
                     <i class="fa-solid fa-id-card" />
