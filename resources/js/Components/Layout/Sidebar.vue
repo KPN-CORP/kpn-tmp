@@ -176,7 +176,7 @@ function badgeLabel(count: number) {
                     <template v-if="menu.children">
                         <button
                             type="button"
-                            class="flex w-full items-center gap-3 border-l-4 border-transparent px-6 py-3 text-sm transition-all"
+                            class="flex w-full items-center gap-3 border-l-4 border-transparent px-6 py-3 text-left text-sm transition-all"
                             :class="
                                 isParentActive(menu.children)
                                     ? 'border-primary bg-red-50 font-bold text-primary'
@@ -185,7 +185,7 @@ function badgeLabel(count: number) {
                             @click="toggle(menu)"
                         >
                             <i :class="menu.icon" class="w-5 text-center" />
-                            <span>{{ menu.label }}</span>
+                            <span class="min-w-0 flex-1 text-left">{{ menu.label }}</span>
                             <i
                                 class="fa-solid fa-chevron-down ml-auto text-xs transition-transform"
                                 :class="isExpanded(menu) ? 'rotate-180' : ''"
@@ -204,7 +204,7 @@ function badgeLabel(count: number) {
                                         : 'text-text hover:bg-red-50 hover:text-primary'
                                 "
                             >
-                                <span>{{ child.label }}</span>
+                                <span class="min-w-0 flex-1 text-left">{{ child.label }}</span>
                             </Link>
                         </div>
                     </template>
@@ -221,7 +221,7 @@ function badgeLabel(count: number) {
                         "
                     >
                         <i :class="menu.icon" class="w-5 text-center" />
-                        <span>{{ menu.label }}</span>
+                        <span class="min-w-0 flex-1 text-left">{{ menu.label }}</span>
                         <span
                             v-if="menu.badge"
                             class="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[0.6875rem] font-bold leading-none text-white"
