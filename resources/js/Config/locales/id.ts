@@ -797,7 +797,7 @@ const id: LocaleMessages = {
         dataScopeHint: 'Akses data ini berlaku untuk pengguna dalam cakupan di atas. Kosongkan untuk berlaku ke semua pengguna.',
         dataAccessPermission: 'Izin Akses Data',
         facecardItems: 'Item Facecard',
-        facecardItemsHint: 'Bagian facecard yang boleh dilihat peran ini. Item yang tidak dicentang disembunyikan di mana pun — profil, PDF, dan ekspor massal. Izin ini sama dengan grup Facecard di tab Permissions.',
+        facecardItemsHint: 'Item facecard bawaan untuk user yang terkena peran ini (yang data karyawannya masuk cakupan di atas). Item berlaku di setiap facecard yang bisa dibuka user tersebut — cakupan menentukan siapa yang mendapat, bukan facecard siapa. Jika salah satu peran milik user mencentang item apa pun di grup Facecard pada tab Permissions, peran itulah yang menentukan dan bawaan ini diabaikan. Item yang tidak dicentang disembunyikan di profil, PDF, dan ekspor massal.',
         dataAccessHint: 'Individual Contributor memberi akses ke data milik sendiri; People Manager memberi akses ke bawahan langsungnya.',
         searchUsers: 'Cari pengguna…',
         permissions: 'Izin',

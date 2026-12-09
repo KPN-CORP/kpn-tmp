@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CompetencyAssessment;
 use App\Models\ResultSummary;
 use App\Models\User;
+use App\Support\AccessCache;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,8 +18,10 @@ use Illuminate\Support\Collection;
  *
  * The fields are stripped on the SERVER (profile props, the single PDF and the
  * bulk zip), not merely hidden in the Vue, so a withheld value never leaves the
- * app. Everything else on the facecard is governed by the data-access
- * permissions (`ic_*` / `pm_*`) as before.
+ * app. Data Access roles (applied by scope) set the default; a role the user is
+ * a member of that ticks any facecard item overrides it - see resolve().
+ * Everything else on the facecard is governed by the data-access permissions
+ * (`ic_*` / `pm_*`) as before.
  */
 final class FacecardVisibility
 {
@@ -62,9 +65,71 @@ final class FacecardVisibility
      */
     public static function for(?User $user): array
     {
-        return collect(self::FIELDS)
-            ->map(fn (array $permissions) => $user !== null && $user->canAny($permissions))
-            ->all();
+        if ($user === null) {
+            return array_map(fn () => false, self::FIELDS);
+        }
+
+        return self::resolve(self::ownPermissions($user), self::dataRolePermissions($user));
+    }
+
+    /**
+     * Which items are visible, given the user's OWN permissions (member roles
+     * plus direct grants) and those of the Data Access roles applying to them.
+     *
+     * The Data Access roles are the DEFAULT. As soon as one of the user's own
+     * roles ticks at least one facecard item, the user's own roles decide
+     * every item on their own and the default is ignored - so a role can
+     * withhold an item the default would show. A role that ticks no item at
+     * all (an import or settings role) leaves the default alone.
+     *
+     * @param  list<string>  $own
+     * @param  list<string>  $fromDataRoles
+     * @return array<string, bool> field => visible
+     */
+    public static function resolve(array $own, array $fromDataRoles): array
+    {
+        $rolesDecide = array_intersect(self::viewPermissions(), $own) !== [];
+        $granted = $rolesDecide ? $own : array_merge($own, $fromDataRoles);
+
+        return array_map(
+            fn (array $permissions) => array_intersect($permissions, $granted) !== [],
+            self::FIELDS,
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function ownPermissions(User $user): array
+    {
+        // Same key and value the Inertia middleware caches the shared
+        // `permissions` list under, so the two can never disagree.
+        return AccessCache::remember(
+            'permissions:'.$user->getKey(),
+            fn () => $user->getAllPermissions()->pluck('name')->values()->all(),
+        );
+    }
+
+    /**
+     * The items granted by Data Access roles. Those roles have no members -
+     * they apply to every user whose own employee record falls in their scope
+     * ({@see EmployeeScopeService::effectiveDataPermissions()}) - so
+     * `$user->canAny()` never sees them. Without this, the items ticked on the
+     * baseline "Employee (Self-Service)" role reached nobody, and an ordinary
+     * employee's own facecard showed no education, experience, training,
+     * movement or appraisal grade.
+     *
+     * @return list<string>
+     */
+    private static function dataRolePermissions(User $user): array
+    {
+        try {
+            return app(EmployeeScopeService::class)->effectiveDataPermissions($user);
+        } catch (\Throwable) {
+            // kpncorp or the permission DB unreachable: fall back to the
+            // user's own roles rather than failing the page.
+            return [];
+        }
     }
 
     /**

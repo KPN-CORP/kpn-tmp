@@ -801,7 +801,7 @@ export default {
         dataScopeHint: 'This data access applies to users within the scope above. Leave blank to apply to all users.',
         dataAccessPermission: 'Data Access Permission',
         facecardItems: 'Facecard Items',
-        facecardItemsHint: 'Which parts of a facecard this role may see. Unticked items are withheld everywhere — the profile, the PDF and the bulk export. These are the same permissions as the Facecard group on the Permissions tab.',
+        facecardItemsHint: 'The default facecard items for the users this role applies to (those whose own record falls in the scope above). They show on every facecard those users can open — the scope decides who gets them, not whose facecards. If one of a user’s own roles ticks any item in the Facecard group on the Permissions tab, those roles decide instead and this default is ignored. Unticked items are withheld in the profile, the PDF and the bulk export.',
         dataAccessHint: 'Individual Contributor grants access to a user’s own record; People Manager grants access to their direct reportees.',
         searchUsers: 'Search users…',
         permissions: 'Permissions',

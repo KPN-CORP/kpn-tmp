@@ -78,11 +78,11 @@ class RoleController extends Controller
                     'section' => $p->section ?? '',
                 ])->values(),
             // The per-item facecard gates, offered on the Data Access drawer
-            // as well. A data-access role says WHOSE records a user reaches;
-            // these say WHICH PARTS of a facecard they see, and the two are
-            // configured together in practice. They keep their place in the
-            // Facecard group on the Permissions tab — this is a second way in
-            // to the same permissions, not a move, so no role loses a grant.
+            // too. Data Access roles have no members - they apply by the
+            // user's own scope - so this is the only way to grant an item to
+            // users who hold no basic role. They are the DEFAULT: a basic
+            // role that ticks any of the same items (Facecard group on the
+            // Permissions tab) overrides them - FacecardVisibility::resolve().
             'facecardItemPermissions' => $permissions
                 ->whereIn('name', FacecardVisibility::viewPermissions())
                 ->map(fn ($p) => [
