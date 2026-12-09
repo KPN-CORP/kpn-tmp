@@ -22,6 +22,12 @@ class SheetBuffer implements ToArray, WithHeadingRow
     private bool $read = false;
 
     /**
+     * @param  array<string, string>  $renamed  old heading => current heading,
+     *                                          see {@see RenamedHeadings}
+     */
+    public function __construct(private readonly array $renamed = []) {}
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
      */
     public function array(array $rows): void
@@ -30,7 +36,7 @@ class SheetBuffer implements ToArray, WithHeadingRow
 
         foreach ($rows as $index => $cells) {
             // +2: the heading row is 1, so the first data row is 2.
-            $this->rows[] = ['line' => $index + 2, 'cells' => (array) $cells];
+            $this->rows[] = ['line' => $index + 2, 'cells' => RenamedHeadings::row((array) $cells, $this->renamed)];
         }
     }
 

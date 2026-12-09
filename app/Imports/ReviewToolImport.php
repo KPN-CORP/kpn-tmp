@@ -51,7 +51,7 @@ class ReviewToolImport implements ReportsImportOutcome, ToCollection, WithHeadin
         if (! $this->isOurSheet(
             $rows,
             ['name_en', 'is_active'],
-            ['code', 'competency', 'competency_type', 'development_model', 'business_units'],
+            ['code', 'competency', 'competency_type', 'competency_code', 'competency_type_code', 'development_model', 'business_units'],
         )) {
             return;
         }

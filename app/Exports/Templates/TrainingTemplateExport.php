@@ -36,7 +36,7 @@ class TrainingTemplateExport implements WithMultipleSheets
                 '1. Master Training',
                 [
                     'name_en', 'name_id', 'description_en', 'description_id',
-                    'period', 'competency_type', 'competency', 'proficiency_levels',
+                    'period', 'competency_type_code', 'competency_code', 'proficiency_level_codes',
                     'business_units', 'work_locations', 'is_active',
                 ],
                 $this->samples($competencies, $locations['byBusinessUnit']),
@@ -44,9 +44,9 @@ class TrainingTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 'Ref - Competencies',
-                ['Competency type', 'Competency', 'Competency code', 'Its proficiency levels', 'Active'],
+                ['Competency type code', 'Competency type', 'Competency code', 'Competency', 'Proficiency level codes', 'Active'],
                 $this->competencyReference($competencies),
-                ['D' => 46],
+                ['E' => 46],
             ),
 
             new ArraySheet(
@@ -89,7 +89,7 @@ class TrainingTemplateExport implements WithMultipleSheets
                     [
                         'Ref - Competencies',
                         GuideSheet::REFERENCE,
-                        'Every competency, with its type and its own proficiency levels. This is where the first three scope columns come from.',
+                        'Every competency, with its type and its own proficiency levels — each with the code to copy. This is where the three code columns come from.',
                     ],
                     [
                         'Ref - Business Units',
@@ -108,8 +108,8 @@ class TrainingTemplateExport implements WithMultipleSheets
                 'columns' => ['Step', 'Do this', ''],
                 'rows' => [
                     ['Step 1', 'Name the training in name_en, and put the year it applies to in period.', ''],
-                    ['Step 2', 'On "Ref - Competencies", find the competency this training builds. Copy its type and the competency itself onto your row.', ''],
-                    ['Step 3', 'From the same reference row, copy the proficiency levels you want to target — they must belong to that competency.', ''],
+                    ['Step 2', 'On "Ref - Competencies", find the competency this training builds. Copy its competency type code and competency code onto your row.', ''],
+                    ['Step 3', 'From the same reference row, copy the proficiency level codes you want to target — they must belong to that competency.', ''],
                     ['Step 4', 'If the training is only offered in certain places, copy the units from "Ref - Business Units" and the sites from "Ref - Work Locations".', ''],
                     ['Step 5', 'Save the file and upload it in the Import Center under "Master Training".', ''],
                 ],
@@ -122,12 +122,12 @@ class TrainingTemplateExport implements WithMultipleSheets
                     ['name_id', 'Optional', 'The Indonesian name.'],
                     ['description_en / description_id', 'Optional', 'A sentence describing the training.'],
                     ['period', 'Required', 'The year this training applies to, as four digits — for example 2026. The catalogue is planned per year.'],
-                    ['competency_type', 'Required', 'From "Ref - Competencies" — its Code, or its Name if it has none.'],
-                    ['competency', 'Required', 'The competency this training builds. It must be filed under the type above.'],
+                    ['competency_type_code', 'Required', 'From "Ref - Competencies" — the competency type’s code (its name if it has no code).'],
+                    ['competency_code', 'Required', 'The code of the competency this training builds (its name if it has no code). It must be filed under the type above.'],
                     [
-                        'proficiency_levels',
+                        'proficiency_level_codes',
                         'Optional',
-                        'Which rungs of that competency the training targets. Several in one cell, separated by a semicolon — for example: Basic; Intermediate',
+                        'The codes of the rungs of that competency the training targets (a rung’s name also works). Several in one cell, separated by a semicolon — for example: PL1; PL2',
                     ],
                     ['business_units', 'Optional', 'Several in one cell, separated by a semicolon.'],
                     ['work_locations', 'Optional', 'Several in one cell, separated by a semicolon. Each site must belong to one of the business units on the same row.'],
@@ -214,7 +214,8 @@ class TrainingTemplateExport implements WithMultipleSheets
                     'name' => (string) $c->name_en,
                     'code' => (string) ($c->code ?? ''),
                     'active' => $c->is_active,
-                    'levels' => $c->proficiencyLevels->pluck('name_en')->map(fn ($n) => (string) $n)->all(),
+                    // Each rung by its code, or its name where it has none.
+                    'levels' => $c->proficiencyLevels->map(fn ($l) => (string) ($l->code ?: $l->name_en))->all(),
                 ])
                 ->all();
         } catch (\Throwable) {
@@ -229,13 +230,14 @@ class TrainingTemplateExport implements WithMultipleSheets
     private function competencyReference(array $competencies): array
     {
         if ($competencies === []) {
-            return [['', '(no competency has been created yet)', '', '', '']];
+            return [['', '', '', '(no competency has been created yet)', '', '']];
         }
 
         return array_map(fn (array $c) => [
+            $c['type'],
             $c['typeName'],
-            $c['name'],
             $c['code'] ?: '—',
+            $c['name'],
             implode('; ', $c['levels']) ?: '(no proficiency levels yet)',
             $c['active'] ? 'yes' : 'no',
         ], $competencies);

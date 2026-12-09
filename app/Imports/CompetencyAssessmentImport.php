@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Imports\Contracts\ReportsImportOutcome;
+use App\Imports\Support\RenamedHeadings;
 use App\Imports\Support\SkipsForeignSheets;
 use App\Models\Employee;
 use App\Services\Facecard\CompetencyAssessmentService;
@@ -47,7 +48,11 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
 
     public function collection(Collection $rows): void
     {
-        if (! $this->isOurSheet($rows, ['employee_id', 'assessment_date', 'competency', 'achieved_level'])) {
+        // Old headings, from files downloaded before the code columns were
+        // named after what they identify.
+        $rows = RenamedHeadings::apply($rows, ['competency' => 'competency_code']);
+
+        if (! $this->isOurSheet($rows, ['employee_id', 'assessment_date', 'competency_code', 'achieved_level'])) {
             return;
         }
 
@@ -92,7 +97,7 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
 
             $employeeId = $this->cell($row, 'employee_id');
             $dateCell = $row->get('assessment_date');
-            $competencyCell = $this->cell($row, 'competency');
+            $competencyCell = $this->cell($row, 'competency_code');
             $levelCell = $this->cell($row, 'achieved_level');
 
             if ($row->every(fn ($v) => trim((string) $v) === '')) {
@@ -137,10 +142,10 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
                 $this->fail($line, "{$mismatch} differs from the other rows of {$employeeId} for {$date->year}.");
                 $group['broken'] = true;
             } elseif ($competencyCell === null || $levelCell === null) {
-                $this->fail($line, 'competency and achieved_level are required.');
+                $this->fail($line, 'competency_code and achieved_level are required.');
                 $group['broken'] = true;
             } elseif (($competency = $this->lookup->competency($competencyCell)) === null) {
-                $this->fail($line, "competency '{$competencyCell}' matches no competency code or name.");
+                $this->fail($line, "competency_code '{$competencyCell}' matches no competency code or name.");
                 $group['broken'] = true;
             } elseif (isset($group['scores'][$competency->id])) {
                 $this->fail($line, "'{$competency->name_en}' is scored twice for {$employeeId} in {$date->year}.");

@@ -73,7 +73,7 @@ class CompetencyTypeTemplateExport implements WithMultipleSheets
                     'heading' => 'THE COLUMNS',
                     'columns' => ['Column', 'Required?', 'What to put in it'],
                     'rows' => [
-                        ['code', 'Required', 'A short identifier, up to 50 characters — for example SOFT. It must be unique, and it is how the row is matched.'],
+                        ['competency_type_code', 'Required', 'A short identifier, up to 50 characters — for example SOFT. It must be unique, and it is how the row is matched.'],
                         ['name_en', 'Required', 'The English name. Also unique.'],
                         ['name_id', 'Optional', 'The Indonesian name, shown when the app is set to Indonesian.'],
                         ['description_en / description_id', 'Optional', 'A sentence explaining what this type covers.'],
@@ -85,7 +85,7 @@ class CompetencyTypeTemplateExport implements WithMultipleSheets
                     ],
                 ],
                 GuideSheet::goodToKnow(
-                    'A row is matched on its code first, then on name_en. Anything unmatched adds a new type.',
+                    'A row is matched on its competency_type_code first, then on name_en. Anything unmatched adds a new type.',
                     [[
                         'Types with no code yet',
                         'Importing gives them one.',
@@ -96,7 +96,7 @@ class CompetencyTypeTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '1. Master Competency Type',
-                ['code', 'name_en', 'name_id', 'description_en', 'description_id', 'business_units'],
+                ['competency_type_code', 'name_en', 'name_id', 'description_en', 'description_id', 'business_units'],
                 $this->samples($units),
             ),
 

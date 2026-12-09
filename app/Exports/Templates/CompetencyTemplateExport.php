@@ -12,10 +12,10 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
  * parts it breaks down into, the rungs of its own proficiency ladder, and the
  * key behaviors observed at each rung. Two independent lists cannot share one
  * grid without a cross-product, so each gets a sheet of its own, joined back to
- * the competency by its `code`. Key behaviors join one step further, naming
- * their rung by the rung's own `code` (or its English name).
+ * the competency by its `competency_code`. Key behaviors join one step further,
+ * naming their rung by its `proficiency_level_code` (or its English name).
  *
- * A fifth sheet lists the competency types on offer, since `competency_type` is
+ * A fifth sheet lists the competency types on offer, since `competency_type_code` is
  * checked against that master.
  *
  * The type used in the samples is read live, so the workbook is uploadable
@@ -48,16 +48,16 @@ class CompetencyTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '1. Master Competency',
-                ['code', 'competency_type', 'name_en', 'name_id', 'description_en', 'description_id', 'is_active'],
+                ['competency_type_code', 'competency_code', 'name_en', 'name_id', 'description_en', 'description_id', 'is_active'],
                 [
                     [
-                        'COMM', $first, 'Communication', 'Komunikasi',
+                        $first, 'COMM', 'Communication', 'Komunikasi',
                         'Getting a message across clearly and listening well.',
                         'Menyampaikan pesan dengan jelas dan mendengarkan dengan baik.',
                         'yes',
                     ],
                     [
-                        'PROB', $second, 'Problem Solving', 'Pemecahan Masalah',
+                        $second, 'PROB', 'Problem Solving', 'Pemecahan Masalah',
                         'Breaking a problem down and working out what is really causing it.',
                         'Menguraikan masalah dan menemukan penyebab sebenarnya.',
                         'yes',
@@ -77,7 +77,7 @@ class CompetencyTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '3. Proficiency Level',
-                ['competency_code', 'code', 'name_en', 'name_id', 'description_en', 'description_id', 'is_active'],
+                ['competency_code', 'proficiency_level_code', 'name_en', 'name_id', 'description_en', 'description_id', 'is_active'],
                 [
                     ['COMM', 'PL1', 'Basic', 'Dasar', 'Communicates within the immediate team.', 'Berkomunikasi di dalam tim sendiri.', 'yes'],
                     ['COMM', 'PL2', 'Intermediate', 'Menengah', 'Communicates across teams.', 'Berkomunikasi lintas tim.', 'yes'],
@@ -89,7 +89,7 @@ class CompetencyTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '4. Key Behavior',
-                ['competency_code', 'proficiency_level', 'name_en', 'name_id'],
+                ['competency_code', 'proficiency_level_code', 'name_en', 'name_id'],
                 [
                     ['COMM', 'PL1', 'Listens without interrupting', 'Mendengarkan tanpa memotong'],
                     ['COMM', 'PL1', 'Shares information the team needs', 'Membagikan informasi yang dibutuhkan tim'],
@@ -130,7 +130,7 @@ class CompetencyTemplateExport implements WithMultipleSheets
                     [
                         '1. Master Competency',
                         GuideSheet::IMPORTED,
-                        'One row per competency. Its "code" is the identifier the other sheets point back to.',
+                        'One row per competency. Its "competency_code" is the identifier the other sheets point back to.',
                     ],
                     [
                         '2. Sub Competency',
@@ -150,7 +150,7 @@ class CompetencyTemplateExport implements WithMultipleSheets
                     [
                         'Ref - Competency Types',
                         GuideSheet::REFERENCE,
-                        'The competency types on offer. Copy a value from here into the competency_type column.',
+                        'The competency types on offer. Copy a value from here into the competency_type_code column.',
                     ],
                 ],
             ],
@@ -158,14 +158,14 @@ class CompetencyTemplateExport implements WithMultipleSheets
                 'heading' => 'HOW THE SHEETS JOIN UP',
                 'columns' => ['On this sheet', 'This column', 'Must match'],
                 'rows' => [
-                    ['2. Sub Competency', 'competency_code', 'a "code" on sheet 1.'],
-                    ['3. Proficiency Level', 'competency_code', 'a "code" on sheet 1.'],
-                    ['4. Key Behavior', 'competency_code', 'a "code" on sheet 1.'],
-                    ['4. Key Behavior', 'proficiency_level', 'a rung on sheet 3, for that same competency — its "code", or its "name_en".'],
+                    ['2. Sub Competency', 'competency_code', 'a "competency_code" on sheet 1.'],
+                    ['3. Proficiency Level', 'competency_code', 'a "competency_code" on sheet 1.'],
+                    ['4. Key Behavior', 'competency_code', 'a "competency_code" on sheet 1.'],
+                    ['4. Key Behavior', 'proficiency_level_code', 'a "proficiency_level_code" on sheet 3, for that same competency (its "name_en" also works).'],
                     [
                         '',
                         'Worked example',
-                        'Sheet 1 has code COMM. Sheet 3 has COMM / PL1 / Basic. Sheet 4 has COMM / PL1 / "Listens without interrupting" — that behavior lands under the first rung of Communication.',
+                        'Sheet 1 has competency_code COMM. Sheet 3 has COMM / PL1 / Basic. Sheet 4 has COMM / PL1 / "Listens without interrupting" — that behavior lands under the first rung of Communication.',
                     ],
                 ],
             ],
@@ -173,9 +173,9 @@ class CompetencyTemplateExport implements WithMultipleSheets
                 'heading' => 'HOW TO FILL IT IN',
                 'columns' => ['Step', 'Do this', ''],
                 'rows' => [
-                    ['Step 1', 'On sheet 1, list your competencies. Give each a short, unique code.', ''],
-                    ['Step 2', 'On sheets 2, 3 and 4, add the child rows — putting the competency code in the first column of each.', ''],
-                    ['Step 3', 'On sheet 3, put the rungs in order and give each its own code. The first row for a competency becomes level 1, the next level 2, and so on.', ''],
+                    ['Step 1', 'On sheet 1, list your competencies. Give each a short, unique competency_code.', ''],
+                    ['Step 2', 'On sheets 2, 3 and 4, add the child rows — putting the competency_code in the first column of each.', ''],
+                    ['Step 3', 'On sheet 3, put the rungs in order and give each its own proficiency_level_code. The first row for a competency becomes level 1, the next level 2, and so on.', ''],
                     ['Step 4', 'Save the file and upload it in the Import Center under "Master Competency".', ''],
                 ],
             ],
@@ -183,9 +183,9 @@ class CompetencyTemplateExport implements WithMultipleSheets
                 'heading' => 'THE COLUMNS',
                 'columns' => ['Column', 'Required?', 'What to put in it'],
                 'rows' => [
-                    ['code (sheet 1)', 'Required', 'A short identifier, up to 50 characters — for example COMM. Unique across every competency, and how the row is matched.'],
-                    ['competency_type (sheet 1)', 'Required', 'From "Ref - Competency Types" — its Code, or its Name if it has none.'],
-                    ['code (sheet 3)', 'Required', 'A short identifier for the rung, up to 50 characters — for example PL1. Unique within its own competency only, so every ladder can start at PL1. How the rung is matched.'],
+                    ['competency_type_code (sheet 1)', 'Required', 'From "Ref - Competency Types" — its Code, or its Name if it has none.'],
+                    ['competency_code (sheet 1)', 'Required', 'A short identifier, up to 50 characters — for example COMM. Unique across every competency, and how the row is matched.'],
+                    ['proficiency_level_code (sheet 3)', 'Required', 'A short identifier for the rung, up to 50 characters — for example PL1. Unique within its own competency only, so every ladder can start at PL1. How the rung is matched.'],
                     ['name_en', 'Required', 'The English name. On sheet 1 it must be unique across every competency; on sheet 3, within its own competency.'],
                     ['name_id', 'Optional', 'The Indonesian name, shown when the app is set to Indonesian.'],
                     ['description_en / description_id', 'Optional', 'A sentence of explanation.'],
@@ -193,7 +193,7 @@ class CompetencyTemplateExport implements WithMultipleSheets
                 ],
             ],
             GuideSheet::goodToKnow(
-                'A row is matched on its code first, then on name_en — competencies on sheet 1 and rungs on sheet 3 alike. Anything unmatched is added as new.',
+                'A row is matched on its code first (competency_code on sheet 1, proficiency_level_code on sheet 3), then on name_en — competencies on sheet 1 and rungs on sheet 3 alike. Anything unmatched is added as new.',
                 [
                     [
                         'Leaving a sheet empty',
@@ -246,7 +246,7 @@ class CompetencyTemplateExport implements WithMultipleSheets
             return [['', '', '(no competency type has been created yet)', '']];
         }
 
-        $hint = 'Copy into the competency_type column on the Competency sheet.';
+        $hint = 'Copy into the competency_type_code column on the Master Competency sheet.';
 
         return array_map(
             fn (array $type, int $index) => [

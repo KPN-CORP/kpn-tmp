@@ -85,10 +85,12 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         private readonly IdpMasterService $masters,
         private readonly CompetencyMasterRules $rules,
     ) {
-        $this->competencies = new SheetBuffer;
+        // Old headings from files downloaded before the code columns were
+        // named after what they identify.
+        $this->competencies = new SheetBuffer(['code' => 'competency_code', 'competency_type' => 'competency_type_code']);
         $this->subCompetencies = new SheetBuffer;
-        $this->levels = new SheetBuffer;
-        $this->behaviors = new SheetBuffer;
+        $this->levels = new SheetBuffer(['code' => 'proficiency_level_code']);
+        $this->behaviors = new SheetBuffer(['proficiency_level' => 'proficiency_level_code']);
     }
 
     /**
@@ -167,7 +169,7 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         $known = [];
 
         foreach ($this->competencies->rows() as $row) {
-            $code = $this->cell($row['cells'], 'code');
+            $code = $this->cell($row['cells'], 'competency_code');
 
             if ($code !== null) {
                 $known[mb_strtolower($code)] = true;
@@ -203,7 +205,7 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         $line = $row['line'];
         $cells = $row['cells'];
 
-        $code = $this->cell($cells, 'code');
+        $code = $this->cell($cells, 'competency_code');
         $nameEn = $this->cell($cells, 'name_en');
 
         if ($code === null && $nameEn === null) {
@@ -212,13 +214,13 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         }
 
         if ($code === null || $nameEn === null) {
-            $this->errors[] = "Row {$line}: missing code or name_en.";
+            $this->errors[] = "Row {$line}: missing competency_code or name_en.";
 
             return;
         }
 
         if (mb_strlen($code) > 50 || mb_strlen($nameEn) > 255) {
-            $this->errors[] = "Row {$line}: code may not exceed 50 characters, name_en 255.";
+            $this->errors[] = "Row {$line}: competency_code may not exceed 50 characters, name_en 255.";
 
             return;
         }
@@ -228,7 +230,7 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         $nameKey = mb_strtolower($nameEn);
 
         if (isset($this->seenCodes[$codeKey])) {
-            $this->errors[] = "Row {$line}: code '{$code}' is already used by row {$this->seenCodes[$codeKey]}.";
+            $this->errors[] = "Row {$line}: competency_code '{$code}' is already used by row {$this->seenCodes[$codeKey]}.";
 
             return;
         }
@@ -239,10 +241,10 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
             return;
         }
 
-        $rawType = $this->cell($cells, 'competency_type');
+        $rawType = $this->cell($cells, 'competency_type_code');
 
         if ($rawType === null) {
-            $this->errors[] = "Row {$line}: competency_type is required.";
+            $this->errors[] = "Row {$line}: competency_type_code is required.";
 
             return;
         }
@@ -250,7 +252,7 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         $typeId = $types[mb_strtolower($rawType)] ?? null;
 
         if ($typeId === null) {
-            $this->errors[] = "Row {$line}: competency_type '{$rawType}' matches no competency type "
+            $this->errors[] = "Row {$line}: competency_type_code '{$rawType}' matches no competency type "
                 .'(give its code or its English name).';
 
             return;
@@ -262,7 +264,7 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
             ?? Competency::where('name_en', $nameEn)->first();
 
         if ($clash = $this->clash($existing, 'code', $code)) {
-            $this->errors[] = "Row {$line}: code '{$code}' already belongs to '{$clash}'.";
+            $this->errors[] = "Row {$line}: competency_code '{$code}' already belongs to '{$clash}'.";
 
             return;
         }
@@ -401,10 +403,10 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         // English name, whichever the sheet used.
         $byRung = [];
         foreach ($behaviors[$codeKey] ?? [] as $row) {
-            $rung = $this->cell($row['cells'], 'proficiency_level');
+            $rung = $this->cell($row['cells'], 'proficiency_level_code');
 
             if ($rung === null) {
-                $this->errors[] = "{$row['sheet']} row {$row['line']}: proficiency_level is required.";
+                $this->errors[] = "{$row['sheet']} row {$row['line']}: proficiency_level_code is required.";
 
                 continue;
             }
@@ -417,17 +419,17 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         $seenCodes = [];
 
         foreach ($rows as $row) {
-            $rungCode = $this->cell($row['cells'], 'code');
+            $rungCode = $this->cell($row['cells'], 'proficiency_level_code');
             $name = $this->cell($row['cells'], 'name_en');
 
             if ($rungCode === null || $name === null) {
-                $this->errors[] = "{$row['sheet']} row {$row['line']}: code and name_en are both required.";
+                $this->errors[] = "{$row['sheet']} row {$row['line']}: proficiency_level_code and name_en are both required.";
 
                 continue;
             }
 
             if (mb_strlen($rungCode) > 50 || mb_strlen($name) > 255) {
-                $this->errors[] = "{$row['sheet']} row {$row['line']}: code may not exceed "
+                $this->errors[] = "{$row['sheet']} row {$row['line']}: proficiency_level_code may not exceed "
                     .'50 characters, name_en 255.';
 
                 continue;
@@ -438,7 +440,7 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
             // Unique within the competency, which is the whole ladder here:
             // the rows listed replace what was stored.
             if (isset($seenCodes[$rungCodeKey])) {
-                $this->errors[] = "{$row['sheet']} row {$row['line']}: code '{$rungCode}' is already "
+                $this->errors[] = "{$row['sheet']} row {$row['line']}: proficiency_level_code '{$rungCode}' is already "
                     ."used by row {$seenCodes[$rungCodeKey]} of this competency.";
 
                 continue;
@@ -477,8 +479,8 @@ class CompetencyImport implements ReportsImportOutcome, SkipsUnknownSheets, With
         // Whatever is left named a rung this competency's ladder does not have.
         foreach ($byRung as $rows) {
             $first = $rows[0];
-            $this->errors[] = "{$first['sheet']} row {$first['line']}: proficiency_level "
-                ."'".$this->cell($first['cells'], 'proficiency_level')."' is not one of "
+            $this->errors[] = "{$first['sheet']} row {$first['line']}: proficiency_level_code "
+                ."'".$this->cell($first['cells'], 'proficiency_level_code')."' is not one of "
                 ."'{$first['code']}'s proficiency level rows (give its code or its English name).";
         }
 

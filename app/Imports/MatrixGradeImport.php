@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Imports\Contracts\ReportsImportOutcome;
+use App\Imports\Support\RenamedHeadings;
 use App\Imports\Support\SkipsForeignSheets;
 use App\Models\Competency;
 use App\Models\CompetencyProficiencyLevel;
@@ -65,7 +66,13 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
 
     public function collection(Collection $rows): void
     {
-        if (! $this->isOurSheet($rows, ['period', 'grade', 'competency', 'target_level'])) {
+        // Old headings, from files downloaded before the code columns were
+        // named after what they identify.
+        $rows = RenamedHeadings::apply($rows, ['competency' => 'competency_code']);
+
+        // `target_level_name` rules out the Competency Assessment template's
+        // "Ref - Matrix Grades" tab, which carries the four columns too.
+        if (! $this->isOurSheet($rows, ['period', 'grade', 'competency_code', 'target_level'], ['target_level_name'])) {
             return;
         }
 
@@ -149,7 +156,7 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
     {
         $period = $this->cell($row, 'period');
         $grade = $this->cell($row, 'grade');
-        $competencyCell = $this->cell($row, 'competency');
+        $competencyCell = $this->cell($row, 'competency_code');
         $levelCell = $this->cell($row, 'target_level');
 
         if ($period === null && $grade === null && $competencyCell === null && $levelCell === null) {
@@ -157,7 +164,7 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
         }
 
         $missing = array_keys(array_filter(
-            ['period' => $period, 'grade' => $grade, 'competency' => $competencyCell, 'target_level' => $levelCell],
+            ['period' => $period, 'grade' => $grade, 'competency_code' => $competencyCell, 'target_level' => $levelCell],
             fn ($value) => $value === null,
         ));
 
@@ -177,7 +184,7 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
         $competency = $this->lookup->competency($competencyCell);
 
         if ($competency === null) {
-            return $this->fail($line, "competency '{$competencyCell}' matches no competency code or name.");
+            return $this->fail($line, "competency_code '{$competencyCell}' matches no competency code or name.");
         }
 
         $level = null;

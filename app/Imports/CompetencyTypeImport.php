@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Enums\MasterDataType;
 use App\Imports\Contracts\ReportsImportOutcome;
+use App\Imports\Support\RenamedHeadings;
 use App\Imports\Support\SkipsForeignSheets;
 use App\Models\BusinessUnit;
 use App\Models\CompetencyType;
@@ -60,7 +61,10 @@ class CompetencyTypeImport implements ReportsImportOutcome, ToCollection, WithHe
 
     public function collection(Collection $rows): void
     {
-        if (! $this->isOurSheet($rows, ['code', 'name_en', 'business_units'])) {
+        // `code` is the heading files downloaded before the rename carry.
+        $rows = RenamedHeadings::apply($rows, ['code' => 'competency_type_code']);
+
+        if (! $this->isOurSheet($rows, ['competency_type_code', 'name_en', 'business_units'], ['competency_code'])) {
             return;
         }
 
@@ -70,7 +74,7 @@ class CompetencyTypeImport implements ReportsImportOutcome, ToCollection, WithHe
         foreach ($rows as $index => $row) {
             $line = $index + 2; // account for the heading row
 
-            $code = trim((string) $row->get('code'));
+            $code = trim((string) $row->get('competency_type_code'));
             $nameEn = trim((string) $row->get('name_en'));
 
             if ($code === '' && $nameEn === '' && trim((string) $row->get('business_units')) === '') {
@@ -79,13 +83,13 @@ class CompetencyTypeImport implements ReportsImportOutcome, ToCollection, WithHe
             }
 
             if ($code === '' || $nameEn === '') {
-                $this->errors[] = "Row {$line}: missing code or name_en.";
+                $this->errors[] = "Row {$line}: missing competency_type_code or name_en.";
 
                 continue;
             }
 
             if (mb_strlen($code) > 50 || mb_strlen($nameEn) > 255) {
-                $this->errors[] = "Row {$line}: code may not exceed 50 characters, name_en 255.";
+                $this->errors[] = "Row {$line}: competency_type_code may not exceed 50 characters, name_en 255.";
 
                 continue;
             }
@@ -96,7 +100,7 @@ class CompetencyTypeImport implements ReportsImportOutcome, ToCollection, WithHe
             $nameKey = mb_strtolower($nameEn);
 
             if (isset($this->seenCodes[$codeKey])) {
-                $this->errors[] = "Row {$line}: code '{$code}' is already used by row {$this->seenCodes[$codeKey]}.";
+                $this->errors[] = "Row {$line}: competency_type_code '{$code}' is already used by row {$this->seenCodes[$codeKey]}.";
 
                 continue;
             }
@@ -119,7 +123,7 @@ class CompetencyTypeImport implements ReportsImportOutcome, ToCollection, WithHe
                 ?? CompetencyType::where('name_en', $nameEn)->first();
 
             if ($clash = $this->clashingType($existing, 'code', $code)) {
-                $this->errors[] = "Row {$line}: code '{$code}' already belongs to '{$clash}'.";
+                $this->errors[] = "Row {$line}: competency_type_code '{$code}' already belongs to '{$clash}'.";
 
                 continue;
             }

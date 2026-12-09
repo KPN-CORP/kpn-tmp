@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Enums\MasterDataType;
 use App\Imports\Contracts\ReportsImportOutcome;
+use App\Imports\Support\RenamedHeadings;
 use App\Imports\Support\SkipsForeignSheets;
 use App\Models\Competency;
 use App\Models\CompetencyType;
@@ -22,8 +23,8 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
 /**
  * Bulk-import development programs — the "Master Development" screen. One row
  * per program, keyed by header: `model_package`, `development_model`,
- * `competency_type`, `competency`, `name_en`, `name_id`, `description_en`,
- * `description_id`, `training`, `proficiency_level`, `custom_proficiency_level`
+ * `competency_type_code`, `competency_code`, `name_en`, `name_id`, `description_en`,
+ * `description_id`, `training`, `proficiency_level_code`, `custom_proficiency_level`
  * and `grades`.
  *
  * This is the most tightly scoped of the master imports, because a program is
@@ -74,7 +75,15 @@ class DevelopmentProgramImport implements ReportsImportOutcome, ToCollection, Wi
 
     public function collection(Collection $rows): void
     {
-        if (! $this->isOurSheet($rows, ['development_model', 'competency_type', 'name_en'])) {
+        // Old headings, from files downloaded before the code columns were
+        // named after what they identify.
+        $rows = RenamedHeadings::apply($rows, [
+            'competency_type' => 'competency_type_code',
+            'competency' => 'competency_code',
+            'proficiency_level' => 'proficiency_level_code',
+        ]);
+
+        if (! $this->isOurSheet($rows, ['development_model', 'competency_type_code', 'name_en'])) {
             return;
         }
 
@@ -127,7 +136,7 @@ class DevelopmentProgramImport implements ReportsImportOutcome, ToCollection, Wi
             return;
         }
 
-        $typeId = $this->resolve($row, 'competency_type', $types, $line, 'competency type');
+        $typeId = $this->resolve($row, 'competency_type_code', $types, $line, 'competency type');
 
         if ($typeId === null) {
             return;
@@ -317,10 +326,10 @@ class DevelopmentProgramImport implements ReportsImportOutcome, ToCollection, Wi
      */
     private function competency(Collection $row, Collection $competencies, int $line): ?Competency
     {
-        $value = $this->cell($row, 'competency');
+        $value = $this->cell($row, 'competency_code');
 
         if ($value === null) {
-            $this->errors[] = "Row {$line}: competency is required.";
+            $this->errors[] = "Row {$line}: competency_code is required.";
 
             return null;
         }
@@ -331,7 +340,7 @@ class DevelopmentProgramImport implements ReportsImportOutcome, ToCollection, Wi
             ?? $competencies->first(fn (Competency $c) => mb_strtolower(trim((string) $c->name_en)) === $needle);
 
         if ($competency === null) {
-            $this->errors[] = "Row {$line}: competency '{$value}' matches no competency "
+            $this->errors[] = "Row {$line}: competency_code '{$value}' matches no competency "
                 .'(give its code or its English name).';
         }
 
@@ -348,14 +357,18 @@ class DevelopmentProgramImport implements ReportsImportOutcome, ToCollection, Wi
      */
     private function level(Collection $row, Competency $competency, int $line): int|false|null
     {
-        $name = $this->cell($row, 'proficiency_level');
+        $name = $this->cell($row, 'proficiency_level_code');
 
         if ($name === null) {
             return null;
         }
 
+        // A rung is named by its code, or by its English name when it has none.
+        $needle = mb_strtolower($name);
         $level = $competency->proficiencyLevels
-            ->first(fn ($l) => mb_strtolower(trim((string) $l->name_en)) === mb_strtolower($name));
+            ->first(fn ($l) => $l->code !== null && mb_strtolower(trim((string) $l->code)) === $needle)
+            ?? $competency->proficiencyLevels
+                ->first(fn ($l) => mb_strtolower(trim((string) $l->name_en)) === $needle);
 
         if ($level === null) {
             $this->errors[] = "Row {$line}: '{$name}' is not a proficiency level of '{$competency->name_en}'.";

@@ -64,7 +64,7 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
                         ['assessment_date', 'Required', 'The date of the assessment, not in the future. Its year picks the matrix.'],
                         ['proposed_grade', 'Required', 'A grade that has a matrix for that year on "Ref - Matrix Grades".'],
                         ['priority_for_development', 'Optional', 'Yes or No. Blank means No.'],
-                        ['competency', 'Required', 'The competency\'s code, or its English name if it has no code.'],
+                        ['competency_code', 'Required', 'The competency\'s code, or its English name if it has no code.'],
                         ['achieved_level', 'Required', '0, or the level number reached on that competency\'s ladder (1, 2, …). The level\'s code or English name also works.'],
                     ],
                 ],
@@ -82,7 +82,7 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '1. Assessment',
-                ['employee_id', 'assessment_date', 'proposed_grade', 'priority_for_development', 'competency', 'achieved_level'],
+                ['employee_id', 'assessment_date', 'proposed_grade', 'priority_for_development', 'competency_code', 'achieved_level'],
                 $this->samples($matrices),
                 ['A' => 16],
             ),

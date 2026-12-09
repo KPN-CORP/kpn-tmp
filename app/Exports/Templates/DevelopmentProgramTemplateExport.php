@@ -41,9 +41,9 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
             new ArraySheet(
                 '1. Master Development',
                 [
-                    'model_package', 'development_model', 'competency_type', 'competency',
+                    'model_package', 'development_model', 'competency_type_code', 'competency_code',
                     'name_en', 'name_id', 'description_en', 'description_id',
-                    'training', 'proficiency_level', 'custom_proficiency_level', 'grades',
+                    'training', 'proficiency_level_code', 'custom_proficiency_level', 'grades',
                 ],
                 $this->samples($models, $scopes, $trainings),
             ),
@@ -57,9 +57,9 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 'Ref - Implemented Scope',
-                ['Competency type', 'Competency', 'Proficiency level', 'Grades covered'],
+                ['Competency type code', 'Competency code', 'Competency', 'Proficiency level code', 'Proficiency level', 'Grades covered'],
                 $this->scopeReference($scopes),
-                ['D' => 40],
+                ['F' => 40],
             ),
 
             new ArraySheet(
@@ -137,7 +137,7 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
                 'rows' => [
                     ['Step 1', 'On "Ref - Development Models", pick the development model. Copy its model and name onto your row.', ''],
                     ['Step 2', 'Check that model last column, and name the program the way it says (see above).', ''],
-                    ['Step 3', 'On "Ref - Implemented Scope", find the competency this program builds. Copy its type, the competency, and — if you want one — a proficiency level from the same reference row.', ''],
+                    ['Step 3', 'On "Ref - Implemented Scope", find the competency this program builds. Copy its competency type code, competency code and — if you want one — a proficiency level code from the same reference row.', ''],
                     ['Step 4', 'For grades, use only what that same reference row lists as covered. Leave it blank for every grade.', ''],
                     ['Step 5', 'Save the file and upload it in the Import Center under "Master Development".', ''],
                 ],
@@ -148,13 +148,13 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
                 'rows' => [
                     ['model_package', 'Required', 'Which model the development model belongs to. Two models can hold a development model of the same name, which is what this tells apart.'],
                     ['development_model', 'Required', 'The model name, from "Ref - Development Models".'],
-                    ['competency_type', 'Required', 'Its Code, or its Name if it has none.'],
-                    ['competency', 'Required', 'The single competency this program builds.'],
+                    ['competency_type_code', 'Required', 'The competency type’s code (its name if it has no code).'],
+                    ['competency_code', 'Required', 'The code of the single competency this program builds (its name if it has no code).'],
                     ['name_en', 'Usually required', 'The activity, written out — it may run long. Not needed under a model that names its programs from Master Training.'],
                     ['name_id', 'Optional', 'The Indonesian name.'],
                     ['description_en / description_id', 'Optional', 'A sentence of explanation.'],
                     ['training', 'Sometimes required', 'Only for a model that says "yes — give a training". Otherwise leave it blank.'],
-                    ['proficiency_level', 'Optional', 'A rung listed for that competency on "Ref - Implemented Scope".'],
+                    ['proficiency_level_code', 'Optional', 'The code of a rung listed for that competency on "Ref - Implemented Scope" (its name also works).'],
                     ['custom_proficiency_level', 'Optional', 'Only for a competency filed under the catch-all "Others" type, which has no implementation map to draw a level from.'],
                     ['grades', 'Optional', 'Several in one cell, separated by a semicolon — for example: 1A; 2C. Blank means every grade.'],
                 ],
@@ -205,7 +205,7 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
             'Learning on the job, with the work itself as the exercise.',
             'Belajar sambil bekerja, dengan pekerjaan itu sendiri sebagai latihannya.',
             '',
-            $scope['level'] ?? '',
+            $scope['levelRef'] ?? '',
             '',
             implode('; ', array_slice($scope['grades'] ?? [], 0, 2)),
         ]];
@@ -221,7 +221,7 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
                 '',
                 '',
                 $trainings[0]['name'],
-                $scope['level'] ?? '',
+                $scope['levelRef'] ?? '',
                 '',
                 '',
             ];
@@ -266,7 +266,7 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
 
             $rows = [];
 
-            foreach (CompetencyImplementation::with(['proficiencyLevels:id,name_en', 'grades'])->get() as $impl) {
+            foreach (CompetencyImplementation::with(['proficiencyLevels:id,code,name_en', 'grades'])->get() as $impl) {
                 $competency = $competencies->get($impl->competency_id);
 
                 if ($competency === null) {
@@ -280,6 +280,8 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
                         'competencyRef' => (string) ($competency->code ?: $competency->name_en),
                         'competency' => (string) $competency->name_en,
                         'level' => (string) $level->name_en,
+                        // What a row carries: the rung's code, or its name where it has none.
+                        'levelRef' => (string) ($level->code ?: $level->name_en),
                         'grades' => $impl->grades->pluck('grade')->map(fn ($g) => (string) $g)->all(),
                     ];
                 }
@@ -330,13 +332,15 @@ class DevelopmentProgramTemplateExport implements WithMultipleSheets
     private function scopeReference(array $scopes): array
     {
         if ($scopes === []) {
-            return [['', '(nothing has been mapped on Master Implementation yet — '
-                .'no program can target a proficiency level until it is)', '', '']];
+            return [['', '', '(nothing has been mapped on Master Implementation yet — '
+                .'no program can target a proficiency level until it is)', '', '', '']];
         }
 
         return array_map(fn (array $s) => [
-            $s['typeName'],
+            $s['type'],
+            $s['competencyRef'],
             $s['competency'],
+            $s['levelRef'],
             $s['level'],
             implode('; ', $s['grades']) ?: 'every grade',
         ], $scopes);

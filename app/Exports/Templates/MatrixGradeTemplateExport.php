@@ -43,7 +43,7 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
                     'columns' => ['Sheet', 'Fill in or reference?', 'What it is for'],
                     'rows' => [
                         ['1. Matrix Grade', GuideSheet::IMPORTED, 'One row per competency per grade. This is the only sheet that is saved.'],
-                        ['Ref - Competency Levels', GuideSheet::REFERENCE, 'Every competency with its code and its own proficiency levels — what the competency and target_level columns accept.'],
+                        ['Ref - Competency Levels', GuideSheet::REFERENCE, 'Every competency with its code and its own proficiency levels — what the competency_code and target_level columns accept.'],
                         ['Ref - Grades', GuideSheet::REFERENCE, 'The corporate grades — what the grade column accepts.'],
                     ],
                 ],
@@ -62,7 +62,7 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
                     'rows' => [
                         ['period', 'Required', 'The year, e.g. 2026.'],
                         ['grade', 'Required', 'A corporate grade, exactly as on "Ref - Grades" (e.g. 3A).'],
-                        ['competency', 'Required', 'The competency\'s code, or its English name if it has no code.'],
+                        ['competency_code', 'Required', 'The competency\'s code, or its English name if it has no code.'],
                         ['target_level', 'Required', '0 when no level is expected yet; otherwise the level number on that competency\'s ladder (1, 2, …). The level\'s code or English name also works.'],
                         ['recommended_min', 'Optional', 'How many of the grade\'s competencies must be met for Recommended. Same value on every row of the grade.'],
                         ['need_development_min', 'Optional', 'How many must be met for Need Development (at or below recommended_min). Fewer is Not Recommended. Leave both blank to keep the grade\'s ranges, or — for a new grade — use the suggestion.'],
@@ -87,7 +87,7 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '1. Matrix Grade',
-                ['period', 'grade', 'competency', 'target_level', 'recommended_min', 'need_development_min'],
+                ['period', 'grade', 'competency_code', 'target_level', 'recommended_min', 'need_development_min'],
                 $this->samples($competencies, $grades),
             ),
 

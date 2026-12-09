@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Enums\MasterDataType;
 use App\Imports\Contracts\ReportsImportOutcome;
+use App\Imports\Support\RenamedHeadings;
 use App\Imports\Support\SkipsForeignSheets;
 use App\Models\BusinessUnit;
 use App\Models\Competency;
@@ -21,7 +22,7 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
 /**
  * Bulk-import master trainings. One row per training, keyed by header:
  * `name_en`, `name_id`, `description_en`, `description_id`, `period`,
- * `competency_type`, `competency`, `proficiency_levels`, `business_units`,
+ * `competency_type_code`, `competency_code`, `proficiency_level_codes`, `business_units`,
  * `work_locations` and `is_active`.
  *
  * Unlike a competency, a training's three lists — the rungs it targets and the
@@ -72,7 +73,15 @@ class TrainingImport implements ReportsImportOutcome, ToCollection, WithHeadingR
 
     public function collection(Collection $rows): void
     {
-        if (! $this->isOurSheet($rows, ['name_en', 'competency', 'competency_type'])) {
+        // Old headings, from files downloaded before the code columns were
+        // named after what they identify.
+        $rows = RenamedHeadings::apply($rows, [
+            'competency_type' => 'competency_type_code',
+            'competency' => 'competency_code',
+            'proficiency_levels' => 'proficiency_level_codes',
+        ]);
+
+        if (! $this->isOurSheet($rows, ['name_en', 'competency_code', 'competency_type_code'])) {
             return;
         }
 
@@ -153,8 +162,8 @@ class TrainingImport implements ReportsImportOutcome, ToCollection, WithHeadingR
         // The name is the only identifier a training has.
         $existing = Training::where('name_en', $nameEn)->first();
 
-        $typeId = $this->resolve($row, 'competency_type', $types, $line, 'competency type');
-        $competencyId = $this->resolve($row, 'competency', $byRef, $line, 'competency');
+        $typeId = $this->resolve($row, 'competency_type_code', $types, $line, 'competency type');
+        $competencyId = $this->resolve($row, 'competency_code', $byRef, $line, 'competency');
 
         if ($typeId === null || $competencyId === null) {
             return;
@@ -229,20 +238,22 @@ class TrainingImport implements ReportsImportOutcome, ToCollection, WithHeadingR
      */
     private function levelIds(Collection $row, ?Competency $competency, ?Training $existing, int $line): array|false
     {
-        $names = $this->list($row, 'proficiency_levels');
+        $names = $this->list($row, 'proficiency_level_codes');
 
         if ($names === null) {
             return $existing?->proficiencyLevels->pluck('id')->all() ?? [];
         }
 
-        $ladder = collect($competency?->proficiencyLevels ?? [])
-            ->keyBy(fn ($level) => mb_strtolower(trim((string) $level->name_en)));
+        // A rung is named by its code, or by its English name when it has none.
+        $ladder = collect($competency?->proficiencyLevels ?? []);
 
         $ids = [];
         $unknown = [];
 
         foreach ($names as $name) {
-            $level = $ladder->get(mb_strtolower($name));
+            $needle = mb_strtolower($name);
+            $level = $ladder->first(fn ($l) => $l->code !== null && mb_strtolower(trim((string) $l->code)) === $needle)
+                ?? $ladder->first(fn ($l) => mb_strtolower(trim((string) $l->name_en)) === $needle);
 
             if ($level === null) {
                 $unknown[] = $name;
