@@ -38,6 +38,11 @@ class ReportController extends Controller
         'employee_id', 'fullname', 'group_company', 'job_level', 'designation_name', 'unit',
     ];
 
+    /** Potential values in rank order, highest first; `none` = no potential set. */
+    private const POTENTIALS = ['High', 'Medium', 'Low'];
+
+    private const POTENTIAL_NONE = 'none';
+
     public function __construct(private readonly EmployeeScopeService $scope) {}
 
     /**
@@ -47,15 +52,27 @@ class ReportController extends Controller
     {
         $user = $request->user();
 
-        $filters = $this->readFilters($request);
-        $sort = $this->readSort($request, self::SORTABLE, 'fullname');
-
         $canTalent = $user->can('download_talent');
         $canIdp = $user->can('download_idp_progress');
 
-        $rows = $this->filteredQuery($user, $filters)
-            ->with($this->eagerLoads($filters['year'], $canTalent, $canIdp))
-            ->orderBy($sort['key'], $sort['dir'])
+        $filters = $this->readFilters($request);
+        // Potential is only sortable for someone who may see it.
+        $sort = $this->readSort($request, $canTalent ? [...self::SORTABLE, 'potential'] : self::SORTABLE, 'fullname');
+
+        $query = $this->filteredQuery($user, $filters)
+            ->with($this->eagerLoads($filters['year'], $canTalent, $canIdp));
+
+        if ($sort['key'] === 'potential') {
+            [$sql, $bindings] = $this->potentialSql($filters['year']);
+            $query->orderByRaw(
+                "case {$sql} when 'High' then 3 when 'Medium' then 2 when 'Low' then 1 else 0 end {$sort['dir']}",
+                $bindings,
+            )->orderBy('fullname');
+        } else {
+            $query->orderBy($sort['key'], $sort['dir']);
+        }
+
+        $rows = $query
             ->paginate($this->perPage($request))
             ->withQueryString()
             ->through(fn (Employee $employee) => $this->reportRow($employee, $canTalent, $canIdp));
@@ -118,6 +135,9 @@ class ReportController extends Controller
             'job_level' => $request->string('job_level')->value(),
             'designation' => $request->string('designation')->value(),
             'unit' => $request->string('unit')->value(),
+            'potential' => in_array($potential = $request->string('potential')->value(), [...self::POTENTIALS, self::POTENTIAL_NONE], true)
+                ? $potential
+                : '',
         ];
     }
 
@@ -134,7 +154,36 @@ class ReportController extends Controller
             ->when($filters['business_unit'], fn ($q, $v) => $q->where('group_company', $v))
             ->when($filters['job_level'], fn ($q, $v) => $q->where('job_level', $v))
             ->when($filters['designation'], fn ($q, $v) => $q->where('designation_name', $v))
-            ->when($filters['unit'], fn ($q, $v) => $q->where('unit', $v));
+            ->when($filters['unit'], fn ($q, $v) => $q->where('unit', $v))
+            // Filtering on a value the user cannot see would leak it.
+            ->when($filters['potential'] !== '' && $user->can('download_talent'), function ($q) use ($filters) {
+                [$sql, $bindings] = $this->potentialSql($filters['year']);
+
+                $filters['potential'] === self::POTENTIAL_NONE
+                    ? $q->whereRaw("coalesce({$sql}, '') = ''", $bindings)
+                    : $q->whereRaw("{$sql} = ?", [...$bindings, $filters['potential']]);
+            });
+    }
+
+    /**
+     * The potential each report row shows, as a correlated subquery on the
+     * employee: the appraisal of the chosen year, or the latest one when no
+     * year is chosen - the same row eagerLoads() hands to reportRow(). Both
+     * tables are on kpncorp, so the subquery can correlate.
+     *
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private function potentialSql(string $year): array
+    {
+        $sub = PerformanceAppraisal::query()
+            ->select('potential')
+            ->whereColumn('performance_appraisals.employee_id', 'employees.employee_id')
+            ->when($year !== '', fn ($q) => $q->where('appraisal_year', $year))
+            ->orderByDesc('appraisal_year')
+            ->limit(1)
+            ->toBase();
+
+        return ['('.$sub->toSql().')', $sub->getBindings()];
     }
 
     /**

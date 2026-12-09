@@ -33,6 +33,7 @@ const props = defineProps<{
         job_level: string
         designation: string
         unit: string
+        potential: string
     }
     sort: Sort
     filterOptions: {
@@ -55,6 +56,7 @@ const state = reactive({
     job_level: props.filters.job_level ?? '',
     designation: props.filters.designation ?? '',
     unit: props.filters.unit ?? '',
+    potential: props.filters.potential ?? '',
     per_page: props.rows.per_page,
 })
 
@@ -69,7 +71,7 @@ const columns = computed<Column[]>(() => {
         { key: 'unit', label: t.value.report.table.department },
     ]
     if (props.can.talent) {
-        cols.push({ key: 'potential', label: t.value.report.table.potential, sortable: false, tdClass: 'text-center' })
+        cols.push({ key: 'potential', label: t.value.report.table.potential, tdClass: 'text-center' })
         cols.push({ key: 'talent_box', label: t.value.report.table.talentBox, sortable: false, tdClass: 'text-center' })
     }
     if (props.can.idp) {
@@ -91,6 +93,7 @@ function query(extra: Record<string, unknown> = {}) {
         job_level: state.job_level || undefined,
         designation: state.designation || undefined,
         unit: state.unit || undefined,
+        potential: state.potential || undefined,
         sort: props.sort.key,
         direction: props.sort.dir,
         per_page: state.per_page,
@@ -130,6 +133,7 @@ function resetFilters() {
     state.job_level = ''
     state.designation = ''
     state.unit = ''
+    state.potential = ''
     reload()
 }
 
@@ -146,7 +150,8 @@ const hasActiveFilters = computed(
             state.business_unit ||
             state.job_level ||
             state.designation ||
-            state.unit
+            state.unit ||
+            state.potential
         ),
 )
 
@@ -160,8 +165,13 @@ const businessUnitOptions = computed(() => toOptions(t.value.report.allBusinessU
 const jobLevelOptions = computed(() => toOptions(t.value.report.allJobLevels, props.filterOptions.jobLevels))
 const designationOptions = computed(() => toOptions(t.value.report.allDesignations, props.filterOptions.designations))
 const departmentOptions = computed(() => toOptions(t.value.report.allDepartments, props.filterOptions.units))
+// The three values the appraisal holds, highest first, plus the rows with none.
+const potentialOptions = computed<Option[]>(() => [
+    ...toOptions(t.value.report.allPotentials, ['High', 'Medium', 'Low']),
+    { value: 'none', label: t.value.report.noPotential },
+])
 
-function onFilter(key: 'year' | 'business_unit' | 'job_level' | 'designation' | 'unit', value: string) {
+function onFilter(key: 'year' | 'business_unit' | 'job_level' | 'designation' | 'unit' | 'potential', value: string) {
     state[key] = value
     reload()
 }
@@ -174,6 +184,7 @@ function exportUrl(reportName: 'talent_report' | 'idp_progress'): string {
     if (state.job_level) params.set('job_level', state.job_level)
     if (state.designation) params.set('designation', state.designation)
     if (state.unit) params.set('unit', state.unit)
+    if (state.potential) params.set('potential', state.potential)
     return `${route('report.export')}?${params.toString()}`
 }
 </script>
@@ -217,7 +228,10 @@ function exportUrl(reportName: 'talent_report' | 'idp_progress'): string {
         </PageHeader>
 
         <!-- Filters -->
-        <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div
+            class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            :class="can.talent ? 'xl:grid-cols-7' : 'xl:grid-cols-6'"
+        >
             <div class="relative sm:col-span-2 lg:col-span-3 xl:col-span-1">
                 <i
                     class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
@@ -256,6 +270,14 @@ function exportUrl(reportName: 'talent_report' | 'idp_progress'): string {
                 :options="designationOptions"
                 :placeholder="t.report.allDesignations"
                 @update:model-value="onFilter('designation', $event)"
+            />
+
+            <SearchableSelect
+                v-if="can.talent"
+                :model-value="state.potential"
+                :options="potentialOptions"
+                :placeholder="t.report.allPotentials"
+                @update:model-value="onFilter('potential', $event)"
             />
 
             <div class="flex gap-2">

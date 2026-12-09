@@ -1159,6 +1159,8 @@ const id: LocaleMessages = {
         allJobLevels: 'Semua job level',
         allDesignations: 'Semua posisi',
         allDepartments: 'Semua departemen',
+        allPotentials: 'Semua potensi',
+        noPotential: 'Belum diisi (N.A.)',
         clearFilters: 'Hapus filter',
         noRecords: 'Data laporan tidak ditemukan.',
         table: {

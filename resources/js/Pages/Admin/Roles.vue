@@ -201,11 +201,13 @@ const allPermissions = computed(() => Object.values(props.permissionGroups).flat
  * live on the other tab and are deliberately absent from `permissionGroups`.
  * A role holding all 47 therefore read "46 / 38" — more selected than exist.
  */
-const selectedPermissionCount = computed(() => {
-    const functional = new Set(allPermissions.value.map((p) => p.name))
+const functionalNames = computed(() => new Set(allPermissions.value.map((p) => p.name)))
 
-    return form.permissions.reduce((n, name) => n + (functional.has(name) ? 1 : 0), 0)
-})
+function functionalCount(names: string[]): number {
+    return names.reduce((n, name) => n + (functionalNames.value.has(name) ? 1 : 0), 0)
+}
+
+const selectedPermissionCount = computed(() => functionalCount(form.permissions))
 
 /** Split permissions into ordered { section, items } blocks for sub-headers. */
 function sectionsOf(perms: Perm[]): { section: string; items: Perm[] }[] {
@@ -365,7 +367,7 @@ function scopeChips(role: Role): string[] {
                 </template>
 
                 <template #cell-permissions="{ row }">
-                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ row.permissions.length }}</span>
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ functionalCount(row.permissions) }}</span>
                 </template>
 
                 <template #cell-members="{ row }">

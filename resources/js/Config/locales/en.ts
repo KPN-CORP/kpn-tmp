@@ -1170,6 +1170,8 @@ export default {
         allJobLevels: 'All job levels',
         allDesignations: 'All positions',
         allDepartments: 'All departments',
+        allPotentials: 'All potentials',
+        noPotential: 'Not set (N.A.)',
         clearFilters: 'Clear filters',
         noRecords: 'No report data found.',
         table: {
