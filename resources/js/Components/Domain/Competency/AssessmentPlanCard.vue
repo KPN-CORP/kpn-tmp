@@ -213,14 +213,9 @@ const competencyName = computed(() => (props.row.competency ? localName(props.ro
             </div>
         </div>
 
-        <!-- Footer: who sets the rest, and the shortcuts -->
-        <div v-if="plan.mode !== 'remove'" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-            <span class="flex items-start gap-1.5 text-[11px] text-slate-500">
-                <i class="fa-solid fa-user-pen mt-0.5 text-slate-400" />
-                {{ t.competency.plan.employeeSetsTargets }}
-            </span>
+        <!-- Footer: the shortcut to reuse this plan's model -->
+        <div v-if="plan.mode !== 'remove' && cards.length > 1" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
             <button
-                v-if="cards.length > 1"
                 type="button"
                 class="ml-auto inline-flex items-center gap-1.5 font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
                 :disabled="!plan.development_model_id"

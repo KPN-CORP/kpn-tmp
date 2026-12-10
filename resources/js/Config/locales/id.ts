@@ -1048,7 +1048,6 @@ const id: LocaleMessages = {
             noPrograms: 'Tidak ada program untuk kompetensi ini pada model ini.',
             noCycle: 'Tidak ada siklus pengembangan yang aktif, sehingga Area of Development ini belum dapat direncanakan.',
             lockNote: 'Dicatat di {cycle}, disetujui saat disimpan. Karyawan tidak dapat mengubah atau menghapusnya; hanya hasilnya yang diisi.',
-            employeeSetsTargets: 'Karyawan mengatur target, satuan, dan jangka waktu di IDP mereka sebelum mengisi hasil.',
             willCreate: '{n} rencana',
             stillToPlan: '{n} Area of Development masih memerlukan rencana',
             saveAdds: 'Menyimpan akan menambahkan {n} rencana ke IDP',

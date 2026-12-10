@@ -1059,7 +1059,6 @@ export default {
             noPrograms: 'No program for this competency under this model.',
             noCycle: 'There is no active development cycle, so this Area of Development cannot be planned yet.',
             lockNote: 'Filed in {cycle}, approved on save. The employee cannot change or delete it; they only file its result.',
-            employeeSetsTargets: 'The employee sets the target, unit and time frame on their IDP before filing the result.',
             willCreate: '{n} plan(s)',
             stillToPlan: '{n} Area(s) of Development still need a plan',
             saveAdds: 'Saving adds {n} plan(s) to the IDP',
