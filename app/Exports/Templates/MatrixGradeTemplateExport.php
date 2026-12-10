@@ -45,6 +45,7 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
                         ['1. Matrix Grade', GuideSheet::IMPORTED, 'One row per competency per grade. This is the only sheet that is saved.'],
                         ['Ref - Competency Levels', GuideSheet::REFERENCE, 'Every competency with its code and its own proficiency levels — what the competency_code and target_level columns accept.'],
                         ['Ref - Grades', GuideSheet::REFERENCE, 'The corporate grades — what the grade column accepts.'],
+                        ['Ref - Positions', GuideSheet::REFERENCE, 'Every business unit with the positions held in it — what the business_unit and position columns accept.'],
                     ],
                 ],
                 [
@@ -62,6 +63,8 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
                     'rows' => [
                         ['period', 'Required', 'The year, e.g. 2026.'],
                         ['grade', 'Required', 'A corporate grade, exactly as on "Ref - Grades" (e.g. 3A).'],
+                        ['business_unit', 'Optional', 'Narrows the matrix to one business unit, as on "Ref - Positions". Blank = every business unit.'],
+                        ['position', 'Optional', 'Narrows the matrix to one position, as on "Ref - Positions" (inside the business unit, when one is given). Blank = every position.'],
                         ['competency_code', 'Required', 'The competency\'s code, or its English name if it has no code.'],
                         ['target_level', 'Required', '0 when no level is expected yet; otherwise the level number on that competency\'s ladder (1, 2, …). The level\'s code or English name also works.'],
                         ['recommended_min', 'Optional', 'How many of the grade\'s competencies must be met for Recommended. Same value on every row of the grade.'],
@@ -69,7 +72,7 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
                     ],
                 ],
                 GuideSheet::goodToKnow(
-                    'Rows are grouped by period + grade. A competency the grade already has gets its level updated; any other is added to the grade, which is created if it does not exist yet.',
+                    'Rows are grouped by period + grade + business unit + position; each combination is its own matrix. An employee is assessed against the most specific one that fits their own business unit and position. Within a group, a competency the grade already has gets its level updated; any other is added to the grade, which is created if it does not exist yet.',
                     [
                         [
                             'Competencies you leave out',
@@ -87,7 +90,7 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 '1. Matrix Grade',
-                ['period', 'grade', 'competency_code', 'target_level', 'recommended_min', 'need_development_min'],
+                ['period', 'grade', 'business_unit', 'position', 'competency_code', 'target_level', 'recommended_min', 'need_development_min'],
                 $this->samples($competencies, $grades),
             ),
 
@@ -104,6 +107,13 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
                 $grades === []
                     ? [['(the corporate grades could not be read)']]
                     : array_map(fn (string $grade) => [$grade], $grades),
+            ),
+
+            new ArraySheet(
+                'Ref - Positions',
+                ['Business unit (business_unit)', 'Position (position)'],
+                $this->positionRows(),
+                ['A' => 24, 'B' => 60],
             ),
         ];
     }
@@ -140,12 +150,15 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
             ->values();
 
         if ($usable->isEmpty()) {
-            return [[$year, $grade, 'COMP-CODE', 1]];
+            return [[$year, $grade, '', '', 'COMP-CODE', 1]];
         }
 
         $rows = $usable->map(fn (Competency $c) => [
             $year,
             $grade,
+            // Blank scope = every business unit / every position.
+            '',
+            '',
             $c->code ?: $c->name_en,
             $c->proficiencyLevels->firstWhere('is_active', true)->sequence,
         ])->all();
@@ -154,10 +167,25 @@ class MatrixGradeTemplateExport implements WithMultipleSheets
         // competency twice for the same grade. Written as the string '0': the
         // sheet writer drops an integer 0 as if the cell were empty.
         if (isset($grades[1])) {
-            $rows[] = [$year, $grades[1], $usable[0]->code ?: $usable[0]->name_en, '0'];
+            $rows[] = [$year, $grades[1], '', '', $usable[0]->code ?: $usable[0]->name_en, '0'];
         }
 
         return $rows;
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    private function positionRows(): array
+    {
+        $rows = [];
+        foreach ($this->corporate->positionsByBusinessUnit() as $unit => $positions) {
+            foreach ($positions as $position) {
+                $rows[] = [$unit, $position];
+            }
+        }
+
+        return $rows ?: [['(the corporate positions could not be read)', '']];
     }
 
     /**

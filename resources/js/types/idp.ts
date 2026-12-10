@@ -112,6 +112,13 @@ export interface PlanStage {
     from_assessment: boolean
     /** The competency an assessment plan develops — set only when the viewer may edit it. */
     assessment_competency_id: number | null
+    /**
+     * An assessment plan made without key behavior whose target, unit or start
+     * date the employee has not filled in yet. No result can be filed until then.
+     */
+    needs_details: boolean
+    /** The viewer may fill in that target, unit and time frame. */
+    can_fill_details: boolean
     planning_approved: boolean
     planning_approved_at: string | null
     can_edit: boolean
@@ -128,6 +135,8 @@ export interface Plan {
     competency_name: string
     /** The key behavior an assessment-created plan develops (its name at the time). */
     key_behavior: string | null
+    /** Null on a plan the assessment made without key behavior. */
+    key_behavior_id?: number | null
     development_program: string
     review_tools: string | null
     expected_outcome: string | null

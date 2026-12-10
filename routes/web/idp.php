@@ -54,6 +54,7 @@ Route::prefix('idp')->name('idp.')->group(function () {
 
     // --- Plans a competency assessment created (edit_assessment_idp) ---
     Route::put('assessment-plans/{idp}', [AssessmentPlanController::class, 'update'])->name('assessment_plan.update');
+    Route::put('assessment-plans/{idp}/details', [AssessmentPlanController::class, 'fillDetails'])->name('assessment_plan.details');
     Route::delete('assessment-plans/{idp}', [AssessmentPlanController::class, 'destroy'])->name('assessment_plan.destroy');
 
     // --- The two-stage workflow (gated by IDP visibility) ---

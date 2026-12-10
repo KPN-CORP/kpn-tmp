@@ -39,6 +39,7 @@ const emit = defineEmits<{
     (e: 'edit'): void
     (e: 'delete'): void
     (e: 'file-result'): void
+    (e: 'fill-details'): void
     (e: 'submit-result'): void
     (e: 'act', decision: 'approve' | 'reject'): void
     (e: 'open-chain'): void
@@ -293,6 +294,24 @@ const mark = computed<'decide' | 'revise' | 'plain'>(() => {
                     </button>
                 </div>
 
+                <!-- An assessment plan made without key behavior: the employee
+                     sets the target and time frame before filing a result -->
+                <div v-else-if="stage.needs_details" class="flex max-w-[16rem] flex-col items-start gap-1">
+                    <p class="flex items-start gap-1 text-[11px] text-amber-700">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5" />
+                        {{ t.idp.assessmentPlan.detailsNeeded }}
+                    </p>
+                    <button
+                        v-if="stage.can_fill_details"
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-primary-hover"
+                        @click="emit('fill-details')"
+                    >
+                        <i class="fa-solid fa-bullseye" />
+                        {{ t.idp.assessmentPlan.fillDetails }}
+                    </button>
+                </div>
+
                 <!-- The owner's next move -->
                 <div v-else-if="result.can_submit" class="flex flex-wrap items-center gap-1">
                     <button
@@ -344,7 +363,16 @@ const mark = computed<'decide' | 'revise' | 'plain'>(() => {
         <!-- Editing the plan itself -->
         <td v-if="canEdit" class="px-5 py-3.5 text-right">
             <div class="inline-flex gap-1">
-                <template v-if="stage.can_edit || stage.can_delete">
+                <template v-if="stage.can_edit || stage.can_delete || stage.can_fill_details">
+                    <button
+                        v-if="stage.can_fill_details && !stage.needs_details"
+                        type="button"
+                        class="h-8 w-8 rounded-md text-slate-400 opacity-60 transition hover:bg-slate-100 hover:text-primary group-hover:opacity-100"
+                        :title="t.idp.assessmentPlan.fillDetails"
+                        @click="emit('fill-details')"
+                    >
+                        <i class="fa-solid fa-bullseye text-xs" />
+                    </button>
                     <button
                         v-if="stage.can_edit"
                         type="button"

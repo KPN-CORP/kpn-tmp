@@ -29,6 +29,7 @@ class CompetencyAssessmentController extends Controller
                 $request->scores(),
                 $request->newPlans(),
                 $request->replans(),
+                $request->descriptions(),
             );
         } catch (UniqueConstraintViolationException) {
             // Someone created this year's assessment at the same moment.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
 
 import AppLayout from '@/Layouts/AppLayout.vue'
@@ -32,7 +32,8 @@ import {
 /**
  * Facecard Settings -> Matrix Grade.
  *
- * For one period (year) and one corporate grade: the competencies expected at
+ * For one period (year) and one corporate grade — optionally narrowed to one
+ * business unit and/or one position (blank = all) — the competencies expected at
  * that grade and the target rung of each competency's own proficiency ladder.
  * One drawer edits a whole grade at once; the list shows one row per target,
  * with the period and grade cells merged down the rows of the same grade.
@@ -77,6 +78,9 @@ interface MatrixGradeRow {
     id: number
     period: number
     grade: string
+    // null = every business unit / every position.
+    business_unit: string | null
+    position: string | null
     // Verdict cut-offs, as counts of competencies met.
     recommended_min: number
     need_development_min: number
@@ -92,6 +96,10 @@ const props = defineProps<{
     proficiencyLevels: LevelOption[]
     // Corporate grades (distinct employees.job_level).
     grades: string[]
+    // The corporate business-unit master, and the positions
+    // (employees.designation_name) held in each unit.
+    businessUnits: string[]
+    positionsByBusinessUnit: Record<string, string[]>
 }>()
 
 const reloadOnly = ['matrixGrades', 'flash']
@@ -128,7 +136,8 @@ const tableRows = computed<TableRow[]>(() => {
 
     return props.matrixGrades
         .filter((m) => !periodFilter.value || String(m.period) === periodFilter.value)
-        .filter((m) => !q || String(m.period).includes(q) || m.grade.toLowerCase().includes(q))
+        .filter((m) => !q || [String(m.period), m.grade, m.business_unit ?? '', m.position ?? '']
+            .some((v) => v.toLowerCase().includes(q)))
         .map((m) => ({ ...m, _count: m.competencies.length }))
 })
 
@@ -136,6 +145,7 @@ const tableRows = computed<TableRow[]>(() => {
 const columns = computed<Column[]>(() => [
     { key: 'period', label: t.value.facecardSetting.period, sortable: true, thClass: 'w-28' },
     { key: 'grade', label: t.value.facecardSetting.grade, sortable: true, thClass: 'w-36' },
+    { key: 'scope', label: t.value.facecardSetting.appliesTo },
     { key: 'competencies', label: t.value.facecardSetting.competencies, sortable: true, sortKey: '_count', align: 'center' },
     { key: 'ranges', label: t.value.facecardSetting.rangesColumn, thClass: 'w-48' },
     { key: 'created_at', label: t.value.idp.settings.createdAt, sortable: true, thClass: 'w-40' },
@@ -169,6 +179,9 @@ function blankForm() {
     return {
         period: String(new Date().getFullYear()),
         grade: '',
+        // '' = every business unit / every position.
+        business_unit: '',
+        position: '',
         // Counts of competencies met, as typed ('' while unset).
         recommended_min: '',
         need_development_min: '',
@@ -180,7 +193,12 @@ const form = useForm(blankForm())
 const drawerOpen = ref(false)
 const editing = ref<MatrixGradeRow | null>(null)
 
+// True while a row is being loaded, so the unit -> position cascade doesn't
+// clear the position the row stores.
+const loadingForm = ref(false)
+
 function open(matrix?: MatrixGradeRow) {
+    loadingForm.value = true
     editing.value = matrix ?? null
     // A stored grade keeps its own ranges; a new one follows the suggestion.
     rangesTouched.value = !!matrix
@@ -189,6 +207,8 @@ function open(matrix?: MatrixGradeRow) {
         ? {
             period: String(matrix.period),
             grade: matrix.grade,
+            business_unit: matrix.business_unit ?? '',
+            position: matrix.position ?? '',
             recommended_min: String(matrix.recommended_min),
             need_development_min: String(matrix.need_development_min),
             competencies: matrix.competencies.map((target) =>
@@ -198,6 +218,7 @@ function open(matrix?: MatrixGradeRow) {
         : blankForm())
 
     drawerOpen.value = true
+    nextTick(() => { loadingForm.value = false })
 }
 
 function close() {
@@ -225,11 +246,53 @@ const gradeOptions = computed<Option[]>(() => {
     return list.map((g) => ({ value: g, label: g }))
 })
 
-// Another matrix grade already covers this period + grade: saving would be
-// refused, so say so before the rest is filled in, and offer to open that one.
+// --- Step 1: business unit + position (optional, blank = all) ---
+
+const businessUnitOptions = computed<Option[]>(() => {
+    const list = [...props.businessUnits]
+    // A stored unit the master no longer lists stays selectable.
+    if (form.business_unit && !list.includes(form.business_unit)) list.unshift(form.business_unit)
+    return [
+        { value: '', label: t.value.facecardSetting.allBusinessUnits },
+        ...list.map((u) => ({ value: u, label: u })),
+    ]
+})
+
+// The positions held in the chosen unit; every position when none is chosen.
+const positionList = computed<string[]>(() => {
+    const byUnit = props.positionsByBusinessUnit
+    const list = form.business_unit
+        ? [...(byUnit[form.business_unit] ?? [])]
+        : [...new Set(Object.values(byUnit).flat())].sort((a, b) => a.localeCompare(b))
+    // What the row stores stays on offer, matching the server's exemption.
+    if (form.position && !list.includes(form.position)) list.unshift(form.position)
+    return list
+})
+
+const positionOptions = computed<Option[]>(() => [
+    { value: '', label: t.value.facecardSetting.allPositions },
+    ...positionList.value.map((p) => ({ value: p, label: p })),
+])
+
+// A position the newly chosen unit doesn't hold no longer fits.
+watch(() => form.business_unit, (unit) => {
+    if (loadingForm.value || !form.position || !unit) return
+    if (!(props.positionsByBusinessUnit[unit] ?? []).includes(form.position)) form.position = ''
+})
+
+function scopeLabel(m: { business_unit: string | null; position: string | null }): string {
+    return [m.business_unit, m.position].filter(Boolean).join(' · ')
+}
+
+// Another matrix grade already covers this period + grade + scope: saving would
+// be refused, so say so before the rest is filled in, and offer to open that one.
 const takenBy = computed<MatrixGradeRow | null>(() =>
     props.matrixGrades.find(
-        (m) => m.id !== editing.value?.id && String(m.period) === String(form.period) && m.grade === form.grade,
+        (m) => m.id !== editing.value?.id
+            && String(m.period) === String(form.period)
+            && m.grade === form.grade
+            && (m.business_unit ?? '') === form.business_unit
+            && (m.position ?? '') === form.position,
     ) ?? null,
 )
 
@@ -286,7 +349,7 @@ const copySources = computed<Option[]>(() =>
         .filter((m) => m.id !== editing.value?.id)
         .map((m) => ({
             value: String(m.id),
-            label: `${m.period} · ${m.grade}`,
+            label: [m.period, m.grade, scopeLabel(m)].filter(Boolean).join(' · '),
             description: countText(m.competencies.length),
         })),
 )
@@ -480,6 +543,8 @@ function submit() {
     form.transform((data) => ({
         period: Number(data.period),
         grade: data.grade,
+        business_unit: data.business_unit || null,
+        position: data.position || null,
         recommended_min: toCount(data.recommended_min),
         need_development_min: toCount(data.need_development_min),
         competencies: data.competencies.map((r) => ({
@@ -509,7 +574,7 @@ const { pendingDelete, deleting, confirmDelete, cancelDelete } = useDeleteConfir
 function askDelete(m: MatrixGradeRow) {
     pendingDelete.value = {
         url: route('facecard_setting.matrix_grade.destroy', m.id),
-        name: `${m.period} · ${m.grade} (${m.competencies.length})`,
+        name: `${[m.period, m.grade, scopeLabel(m)].filter(Boolean).join(' · ')} (${m.competencies.length})`,
     }
 }
 </script>
@@ -573,6 +638,28 @@ function askDelete(m: MatrixGradeRow) {
                     <span class="inline-flex items-center rounded bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700">
                         {{ row.grade }}
                     </span>
+                </template>
+
+                <template #cell-scope="{ row }">
+                    <div v-if="row.business_unit || row.position" class="flex flex-wrap items-center gap-1">
+                        <span
+                            v-if="row.business_unit"
+                            class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700"
+                            :title="t.facecardSetting.businessUnit"
+                        >
+                            <i class="fa-solid fa-building text-[9px]" />
+                            {{ row.business_unit }}
+                        </span>
+                        <span
+                            v-if="row.position"
+                            class="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700"
+                            :title="t.facecardSetting.position"
+                        >
+                            <i class="fa-solid fa-user-tie text-[9px]" />
+                            {{ row.position }}
+                        </span>
+                    </div>
+                    <span v-else class="text-xs text-slate-400">{{ t.facecardSetting.appliesToAll }}</span>
                 </template>
 
                 <template #cell-competencies="{ row }">
@@ -684,6 +771,45 @@ function askDelete(m: MatrixGradeRow) {
                             <p v-if="form.errors.grade" class="mt-1 text-xs text-red-600">{{ form.errors.grade }}</p>
                         </div>
                     </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                                {{ t.facecardSetting.businessUnit }}
+                                <span class="font-normal text-slate-400">({{ t.idp.settings.optional }})</span>
+                            </label>
+                            <SearchableSelect
+                                v-model="form.business_unit"
+                                :options="businessUnitOptions"
+                                :invalid="!!form.errors.business_unit"
+                            />
+                            <p v-if="form.errors.business_unit" class="mt-1 text-xs text-red-600">{{ form.errors.business_unit }}</p>
+                        </div>
+
+                        <div>
+                            <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                                {{ t.facecardSetting.position }}
+                                <span class="font-normal text-slate-400">({{ t.idp.settings.optional }})</span>
+                            </label>
+                            <SearchableSelect
+                                v-model="form.position"
+                                :options="positionOptions"
+                                :invalid="!!form.errors.position"
+                            />
+                            <p
+                                v-if="form.business_unit && positionList.length === 0"
+                                class="mt-1 text-xs text-slate-400"
+                            >
+                                {{ t.facecardSetting.noPositionsForUnit }}
+                            </p>
+                            <p v-if="form.errors.position" class="mt-1 text-xs text-red-600">{{ form.errors.position }}</p>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-500">
+                        <i class="fa-solid fa-circle-info mr-1 text-slate-400" />
+                        {{ t.facecardSetting.scopeHint }}
+                    </p>
 
                     <div
                         v-if="takenBy"

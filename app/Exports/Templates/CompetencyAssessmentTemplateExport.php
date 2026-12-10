@@ -42,7 +42,7 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
                     'columns' => ['Sheet', 'Fill in or reference?', 'What it is for'],
                     'rows' => [
                         ['1. Assessment', GuideSheet::IMPORTED, 'One row per employee per competency. This is the only sheet that is saved.'],
-                        ['Ref - Matrix Grades', GuideSheet::REFERENCE, 'Each period + grade with the competencies it expects and their target level — which rows an employee needs.'],
+                        ['Ref - Matrix Grades', GuideSheet::REFERENCE, 'Each period + grade (+ business unit / position, when narrowed) with the competencies it expects and their target level — which rows an employee needs. An employee is scored against the most specific matrix that fits their own business unit and position.'],
                         ['Ref - Competency Levels', GuideSheet::REFERENCE, 'Every competency with its code and its own levels — what achieved_level accepts.'],
                     ],
                 ],
@@ -89,9 +89,9 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
 
             new ArraySheet(
                 'Ref - Matrix Grades',
-                ['Period', 'Grade', 'Competency code', 'Competency', 'Target level', 'Target level name'],
+                ['Period', 'Grade', 'Business unit', 'Position', 'Competency code', 'Competency', 'Target level', 'Target level name'],
                 $this->matrixRows($matrices),
-                ['D' => 34, 'F' => 30],
+                ['D' => 30, 'F' => 34, 'H' => 30],
             ),
 
             new ArraySheet(
@@ -110,7 +110,10 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
     {
         try {
             return MatrixGrade::with(['competencies.competency', 'competencies.targetProficiencyLevel'])
-                ->orderByDesc('period')->orderBy('grade')->get();
+                ->orderByDesc('period')->orderBy('grade')
+                // The grade-wide one ('' = every unit / position) first.
+                ->orderBy('business_unit')->orderBy('position')
+                ->get();
         } catch (\Throwable) {
             return collect();
         }
@@ -143,7 +146,7 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
             return [['01120000001', now()->toDateString(), '3A', 'No', 'COMP-CODE', '1']];
         }
 
-        $employeeId = $this->sampleEmployee($matrix->grade);
+        $employeeId = $this->sampleEmployee($matrix);
 
         return $matrix->competencies->map(fn (MatrixGradeCompetency $t) => [
             $employeeId,
@@ -156,13 +159,17 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
     }
 
     /**
-     * A real employee — at the matrix's grade when there is one — so the sample
+     * A real employee — at the matrix's grade, unit and position when there is
+     * one, so the sample is scored against that very matrix — so the sample
      * passes the existence check. A placeholder when kpncorp can't be read.
      */
-    private function sampleEmployee(string $grade): string
+    private function sampleEmployee(MatrixGrade $matrix): string
     {
         try {
-            $id = Employee::where('job_level', $grade)->value('employee_id')
+            $id = Employee::where('job_level', $matrix->grade)
+                ->when($matrix->business_unit, fn ($q, $v) => $q->where('group_company', $v))
+                ->when($matrix->position, fn ($q, $v) => $q->where('designation_name', $v))
+                ->value('employee_id')
                 ?? Employee::value('employee_id');
         } catch (\Throwable) {
             $id = null;
@@ -177,12 +184,14 @@ class CompetencyAssessmentTemplateExport implements WithMultipleSheets
     private function matrixRows($matrices): array
     {
         if ($matrices->isEmpty()) {
-            return [['(no matrix grade has been set up yet — Facecard Settings -> Matrix Grade)', '', '', '', '', '']];
+            return [['(no matrix grade has been set up yet — Facecard Settings -> Matrix Grade)', '', '', '', '', '', '', '']];
         }
 
         return $matrices->flatMap(fn (MatrixGrade $m) => $m->competencies->map(fn (MatrixGradeCompetency $t) => [
             $m->period,
             $m->grade,
+            $m->business_unit ?? '(all)',
+            $m->position ?? '(all)',
             (string) ($t->competency?->code ?? ''),
             (string) ($t->competency?->name_en ?? ''),
             (string) ($t->targetProficiencyLevel?->sequence ?? 0),

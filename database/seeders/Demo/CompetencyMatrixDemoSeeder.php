@@ -119,7 +119,7 @@ class CompetencyMatrixDemoSeeder extends Seeder
         try {
             return Employee::whereNotNull('job_level')->where('job_level', '<>', '')
                 ->orderBy('employee_id')
-                ->get(['employee_id', 'job_level']);
+                ->get(['employee_id', 'job_level', 'group_company', 'designation_name']);
         } catch (\Throwable) {
             return collect();
         }
@@ -177,7 +177,7 @@ class CompetencyMatrixDemoSeeder extends Seeder
                 continue;
             }
 
-            $matrix = $this->assessments->matrixFor($period, $employee->job_level);
+            $matrix = $this->assessments->matrixFor($period, $employee->job_level, $employee->group_company, $employee->designation_name);
 
             if ($matrix === null || $matrix->competencies->isEmpty()) {
                 continue;

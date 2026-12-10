@@ -44,12 +44,20 @@ export function programSelectOptions(
     return offered
 }
 
-/** Every required field filled, and the time frame the right way round. */
-export function planDetailsComplete(plan: PlanDetails): boolean {
+/**
+ * Every required field filled, and the time frame the right way round. A plan
+ * without key behavior leaves the targets to the employee (`targets: false`);
+ * the employee in turn never sets the program (`program: false`).
+ */
+export function planDetailsComplete(
+    plan: PlanDetails,
+    { program = true, targets = true }: { program?: boolean; targets?: boolean } = {},
+): boolean {
+    if (program && (!plan.development_model_id || !plan.development_program)) return false
+    if (!targets) return true
     if (plan.time_frame_end && plan.time_frame_start && plan.time_frame_end < plan.time_frame_start) return false
     const target = String(plan.target ?? '').trim()
-    return !!plan.development_model_id && !!plan.development_program && target !== ''
-        && Number(target) >= 0 && !!plan.uom && !!plan.time_frame_start
+    return target !== '' && Number(target) >= 0 && !!plan.uom && !!plan.time_frame_start
 }
 
 /** The details as the server reads them: numbers as numbers, blanks as null. */

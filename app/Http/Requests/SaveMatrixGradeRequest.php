@@ -12,7 +12,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * One matrix-grade cell (period + grade) and its competency targets, as the
+ * One matrix-grade cell (period + grade, optionally narrowed to a business
+ * unit and/or a position) and its competency targets, as the
  * Facecard Settings -> Matrix Grade drawer posts it.
  *
  * The target level is posted as 0 for level 0 (stored as null) or a rung id.
@@ -31,6 +32,12 @@ class SaveMatrixGradeRequest extends FormRequest
         if (is_string($this->grade)) {
             $this->merge(['grade' => trim($this->grade)]);
         }
+
+        // Blank = "every unit" / "every position".
+        foreach (['business_unit', 'position'] as $field) {
+            $value = is_string($this->input($field)) ? trim($this->input($field)) : $this->input($field);
+            $this->merge([$field => $value === '' ? null : $value]);
+        }
     }
 
     public function rules(): array
@@ -43,8 +50,13 @@ class SaveMatrixGradeRequest extends FormRequest
                 'required', 'string', 'max:25',
                 Rule::unique('matrix_grades', 'grade')
                     ->where('period', (int) $this->input('period'))
+                    // Blank is stored as '' (see the MatrixGrade accessors).
+                    ->where('business_unit', (string) $this->input('business_unit'))
+                    ->where('position', (string) $this->input('position'))
                     ->ignore($current?->id),
             ],
+            'business_unit' => ['nullable', 'string', 'max:100'],
+            'position' => ['nullable', 'string', 'max:255'],
             // The verdict cut-offs, as counts of competencies met; checked
             // against the number of competencies in the after-hook.
             'recommended_min' => ['required', 'integer', 'min:1'],
@@ -60,7 +72,7 @@ class SaveMatrixGradeRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'grade.unique' => 'This grade already has a matrix for the selected period.',
+            'grade.unique' => 'This grade already has a matrix for the selected period, business unit and position.',
             'recommended_min.required' => 'Set how many competencies must be met for Recommended.',
             'need_development_min.required' => 'Set how many competencies must be met for Need Development.',
             'recommended_min.min' => 'Recommended must start at 1 or more competencies met.',
@@ -100,6 +112,10 @@ class SaveMatrixGradeRequest extends FormRequest
 
             if ($error = $rules->gradeError($this->input('grade'), $current)) {
                 $validator->errors()->add('grade', $error);
+            }
+
+            foreach ($rules->scopeErrors($this->input('business_unit'), $this->input('position'), $current) as $field => $message) {
+                $validator->errors()->add($field, $message);
             }
 
             $rows = collect($this->input('competencies', []));

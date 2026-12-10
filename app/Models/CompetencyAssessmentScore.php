@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One competency of a {@see CompetencyAssessment}: the level the employee
  * reached and the level the proposed grade's matrix expected, both rungs of the
  * competency's own ladder (null = level 0). The target is a snapshot of the
- * matrix at the time of the assessment.
+ * matrix at the time of the assessment. `description` is the assessor's
+ * written account of the score — required in the form when it is off target
+ * (Strength above, Area of Development below).
  */
 class CompetencyAssessmentScore extends Model
 {
@@ -22,6 +24,7 @@ class CompetencyAssessmentScore extends Model
         'competency_id',
         'target_proficiency_level_id',
         'achieved_proficiency_level_id',
+        'description',
     ];
 
     public function assessment(): BelongsTo

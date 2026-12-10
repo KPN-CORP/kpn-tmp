@@ -55,9 +55,14 @@ class StoreCompetencyAssessmentRequest extends FormRequest
             'scores' => ['required', 'array', 'min:1'],
             'scores.*.competency_id' => ['required', 'integer', 'distinct'],
             'scores.*.achieved_level_id' => ['required', 'integer', 'min:0'],
+            // Required on a Strength / Area of Development row — decided in
+            // the after-hook, which knows the targets.
+            'scores.*.description' => ['nullable', 'string', 'max:2000'],
             // The IDP plan for an Area of Development; whether one is required
             // is decided in the after-hook (AssessmentPlanService).
             'scores.*.plan' => ['nullable', 'array'],
+            // `without` survives only for re-planning a competency already
+            // planned that way (AssessmentPlanRules::checkReplan).
             'scores.*.plan.mode' => ['nullable', 'string', 'in:with,without,remove'],
             // Set when the form edits plans this assessment already created
             // (needs AssessmentPlanService::PERMISSION).
@@ -92,7 +97,8 @@ class StoreCompetencyAssessmentRequest extends FormRequest
             $service = app(CompetencyAssessmentService::class);
             $period = $this->assessmentDate()->year;
             $grade = (string) $this->input('proposed_grade');
-            $this->matrix = $service->matrixFor($period, $grade);
+            [$businessUnit, $position] = $service->scopeOf((string) $this->input('employee_id'));
+            $this->matrix = $service->matrixFor($period, $grade, $businessUnit, $position);
 
             $errors = $service->check((string) $this->input('employee_id'), $period, $grade, $this->matrix, $this->scores());
 
@@ -112,6 +118,10 @@ class StoreCompetencyAssessmentRequest extends FormRequest
 
             if ($errors !== []) {
                 return;
+            }
+
+            foreach ($service->descriptionErrors($this->matrix, $this->scores(), $this->descriptions()) as $competencyId => $message) {
+                $validator->errors()->add("scores.{$rowOf[$competencyId]}.description", $message);
             }
 
             $this->validatePlans($validator, $rowOf->all());
@@ -224,6 +234,16 @@ class StoreCompetencyAssessmentRequest extends FormRequest
         return collect($this->input('scores', []))
             ->filter(fn ($row) => is_array($row['plan'] ?? null))
             ->mapWithKeys(fn ($row) => [(int) $row['competency_id'] => $row['plan']])
+            ->all();
+    }
+
+    /**
+     * @return array<int, string|null> competency id => the assessor's description
+     */
+    public function descriptions(): array
+    {
+        return collect($this->input('scores', []))
+            ->mapWithKeys(fn ($row) => [(int) $row['competency_id'] => $row['description'] ?? null])
             ->all();
     }
 

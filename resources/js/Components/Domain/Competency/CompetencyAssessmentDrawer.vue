@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
  * The competency-assessment input drawer: the assessment (date, proposed
- * grade, priority), a score per competency of the proposed grade's Matrix
- * Grade, and — for every Area of Development — the development plan that goes
- * into the employee's IDP. The verdict is mirrored live from the grade's own
+ * grade, priority) and a score per competency of the proposed grade's Matrix
+ * Grade. A score off its target (Strength / Area of Development) carries a
+ * required description and shows its gap; an Area of Development also carries,
+ * right under it, the development plan that goes into the employee's IDP on
+ * save. The verdict is mirrored live from the grade's own
  * cut-offs; the server computes the stored one (CompetencyAssessmentService).
  *
  * The page opens it through `open()` with the assessment being viewed.
@@ -23,6 +25,7 @@ import { useLocale } from '@/Composables/useLocale'
 import { seedForm, useUnsavedGuard } from '@/Composables/useUnsavedGuard'
 import { route } from '@/Config/route'
 import type { AssessmentPlanOptions } from '@/types/idp'
+import { SCORE_STATUS_STYLE, scoreStatus, type ScoreStatus } from '@/Components/Domain/Competency/scoreStatus'
 import type {
     Assessment,
     AssessmentMatrix,
@@ -57,6 +60,8 @@ function blankAssessment() {
         priority_for_development: 'No',
         // competency id => level id reached (0 = level 0); missing = not scored yet.
         achieved: {} as Record<string, number>,
+        // competency id => the assessor's description; required off target.
+        descriptions: {} as Record<string, string>,
         // competency id => the IDP plan for it. Seeded for every competency so
         // the fields exist before they are needed; only cards are posted.
         plans: Object.fromEntries(
@@ -83,7 +88,12 @@ const gradeOptions = computed(() =>
     gradesForYear.value.map((g) => ({
         value: g.grade,
         label: g.grade,
-        description: t.value.competency.competencyCount.replace('{n}', String(g.targets.length)),
+        // The unit / position, when the matrix that applies is narrowed to them.
+        description: [
+            t.value.competency.competencyCount.replace('{n}', String(g.targets.length)),
+            g.business_unit,
+            g.position,
+        ].filter(Boolean).join(' · '),
     })),
 )
 
@@ -125,6 +135,40 @@ function rowMet(row: FormRow): boolean | null {
     return seq === null ? null : seq >= row.targetSequence
 }
 
+/** Strength / Meet / Area of Development, or null while not scored. */
+function rowStatus(row: FormRow): ScoreStatus | null {
+    const seq = achievedSequence(row)
+    return seq === null ? null : scoreStatus(seq, row.targetSequence)
+}
+
+function rowStatusLabel(row: FormRow): string {
+    const status = rowStatus(row)
+    if (status === null) return t.value.competency.plan.notScored
+    return status === 'strength' ? t.value.competency.strength
+        : status === 'meet' ? t.value.competency.meet
+        : t.value.competency.areaOfDevelopment
+}
+
+/** Levels above (+) or below (-) the target, or null while not scored. */
+function rowGap(row: FormRow): number | null {
+    const seq = achievedSequence(row)
+    return seq === null ? null : seq - row.targetSequence
+}
+
+function gapText(gap: number): string {
+    return gap > 0 ? `+${gap}` : gap < 0 ? `−${-gap}` : '0'
+}
+
+/** Strength and Area of Development need a description; a Meet does not. */
+function needsDescription(row: FormRow): boolean {
+    const status = rowStatus(row)
+    return status === 'strength' || status === 'development'
+}
+
+const missingDescriptions = computed(
+    () => formRows.value.filter((r) => needsDescription(r) && !(form.descriptions[String(r.competencyId)] ?? '').trim()).length,
+)
+
 function pick(row: FormRow, levelId: number) {
     form.achieved = { ...form.achieved, [String(row.competencyId)]: levelId }
 }
@@ -152,11 +196,6 @@ const scoreGroups = computed(() => {
 
 function targetLabel(row: FormRow): string {
     return levelLabel(row.competency?.levels.find((l) => l.sequence === row.targetSequence))
-}
-
-function reachedLabel(row: FormRow): string {
-    const id = form.achieved[String(row.competencyId)]
-    return levelLabel(id ? row.competency?.levels.find((l) => l.id === id) : null)
 }
 
 // --- Development plans -----------------------------------------------------------
@@ -192,7 +231,12 @@ const plans = useAssessmentPlans({
     today,
 })
 
-const { cards, alreadyPlanned, canReplan, startReplan, plannedCount, incomplete, newPlanTotal, replanTotal } = plans
+const { cards, canReplan, startReplan, plannedCount, incomplete, newPlanTotal, replanTotal } = plans
+
+/** The row has a plan block under it: a new plan, or plans being re-planned. */
+function isCard(row: FormRow): boolean {
+    return cards.value.some((c) => c.competencyId === row.competencyId)
+}
 
 // --- Errors, open / close, submit ------------------------------------------------
 
@@ -202,6 +246,10 @@ const serverErrors = computed(() => form.errors as Record<string, string>)
 
 function rowError(index: number): string | undefined {
     return serverErrors.value[`scores.${index}.achieved_level_id`]
+}
+
+function descriptionError(index: number): string | undefined {
+    return serverErrors.value[`scores.${index}.description`]
 }
 
 /** Open on the year being viewed when it has a scored assessment, else a new one. */
@@ -215,10 +263,10 @@ function open(current: Assessment | null) {
         proposed_grade: existing?.proposed_grade ?? current?.proposed_grade ?? '',
         priority_for_development: existing?.priority_for_development ?? current?.priority_for_development ?? 'No',
         achieved: Object.fromEntries((existing?.scores ?? []).map((s) => [String(s.competency_id), s.achieved.id ?? 0])),
+        descriptions: Object.fromEntries((existing?.scores ?? []).map((s) => [String(s.competency_id), s.description ?? ''])),
     })
     nextTick(() => (loading.value = false))
 
-    plans.openCard.value = null
     show.value = true
 }
 
@@ -241,6 +289,8 @@ function submit() {
         scores: formRows.value.map((row) => ({
             competency_id: row.competencyId,
             achieved_level_id: data.achieved[String(row.competencyId)] ?? null,
+            // Only off target; a Meet clears it.
+            description: needsDescription(row) ? (data.descriptions[String(row.competencyId)] ?? '').trim() || null : null,
             ...plans.payloadFor(row, data.plans),
         })),
     }))
@@ -314,7 +364,7 @@ defineExpose({ open })
                 :step="2"
                 :title="t.competency.sectionScores"
                 icon="fa-solid fa-sliders"
-                :complete="!!formMatrix && unscored === 0"
+                :complete="!!formMatrix && unscored === 0 && missingDescriptions === 0 && incomplete === 0"
             >
                 <template #aside>
                     <span
@@ -338,6 +388,11 @@ defineExpose({ open })
                         {{ t.competency.plan.targetMarker }}
                     </p>
 
+                    <p v-if="planOptions?.package && cards.length" class="flex items-start gap-2 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                        <i class="fa-solid fa-lock mt-0.5 text-slate-400" />
+                        {{ t.competency.plan.lockNote.replace('{cycle}', planOptions.package.name) }}
+                    </p>
+
                     <div v-for="group in scoreGroups" :key="group.type" class="space-y-1.5">
                         <h5 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ group.type }}</h5>
                         <div class="divide-y divide-border/60 overflow-hidden rounded-lg border border-border">
@@ -345,7 +400,7 @@ defineExpose({ open })
                                 v-for="{ row, index } in group.rows"
                                 :key="row.competencyId"
                                 class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2.5"
-                                :class="rowMet(row) === false ? 'bg-amber-50/40' : ''"
+                                :class="rowMet(row) === false ? 'bg-amber-50/40' : rowStatus(row) === 'strength' ? 'bg-emerald-50/30' : ''"
                             >
                                 <div class="min-w-0 flex-1">
                                     <div class="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-700">
@@ -381,88 +436,88 @@ defineExpose({ open })
 
                                 <span
                                     class="inline-flex w-36 shrink-0 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                    :class="rowMet(row) === null
-                                        ? 'bg-slate-100 text-slate-400'
-                                        : rowMet(row) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                    :class="rowStatus(row) === null ? 'bg-slate-100 text-slate-400' : SCORE_STATUS_STYLE[rowStatus(row)!].chip"
                                 >
-                                    <i :class="rowMet(row) === null ? 'fa-regular fa-circle' : rowMet(row) ? 'fa-solid fa-check' : 'fa-solid fa-arrow-trend-up'" />
-                                    {{ rowMet(row) === null ? t.competency.plan.notScored : rowMet(row) ? t.competency.strength : t.competency.areaOfDevelopment }}
+                                    <i :class="rowStatus(row) === null ? 'fa-regular fa-circle' : SCORE_STATUS_STYLE[rowStatus(row)!].icon" />
+                                    {{ rowStatusLabel(row) }}
+                                </span>
+
+                                <!-- Gap: levels above (+) or below (-) the target -->
+                                <span
+                                    class="inline-flex w-12 shrink-0 justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+                                    :class="rowGap(row) === null ? 'text-slate-300'
+                                        : rowGap(row)! > 0 ? 'bg-emerald-50 text-emerald-700'
+                                        : rowGap(row)! < 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-500'"
+                                    :title="t.competency.gap"
+                                >
+                                    {{ rowGap(row) === null ? '—' : gapText(rowGap(row)!) }}
                                 </span>
 
                                 <p v-if="rowError(index)" class="w-full text-xs text-red-600">{{ rowError(index) }}</p>
+
+                                <!-- Off target: the assessor describes it -->
+                                <div v-if="needsDescription(row)" class="w-full">
+                                    <label class="mb-1 block text-xs font-medium text-slate-600">
+                                        {{ t.competency.descriptionFor.replace('{name}', row.competency ? localName(row.competency) : `#${row.competencyId}`) }}
+                                        <span class="text-red-500">*</span>
+                                    </label>
+                                    <textarea
+                                        v-model="form.descriptions[String(row.competencyId)]"
+                                        rows="2"
+                                        maxlength="2000"
+                                        class="w-full rounded-lg border bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                        :class="descriptionError(index) ? 'border-red-500' : 'border-border'"
+                                        :placeholder="rowStatus(row) === 'strength' ? t.competency.descriptionStrength : t.competency.descriptionDevelopment"
+                                    />
+                                    <p v-if="descriptionError(index)" class="mt-1 text-xs text-red-600">{{ descriptionError(index) }}</p>
+                                </div>
+
+                                <!-- Area of Development: its plan, saved with the assessment -->
+                                <div v-if="planOptions && isCard(row)" class="w-full">
+                                    <p
+                                        v-if="!planOptions.package"
+                                        class="rounded-md border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-700"
+                                    >
+                                        {{ t.competency.plan.noCycle }}
+                                    </p>
+                                    <AssessmentPlanCard
+                                        v-else
+                                        :row="row"
+                                        :plans="plans"
+                                        :target-label="targetLabel(row)"
+                                    />
+                                </div>
+
+                                <!-- Already planned by this year's assessment -->
+                                <div
+                                    v-else-if="plannedCount(row)"
+                                    class="flex w-full items-center gap-2 rounded-md bg-violet-50 px-3 py-1.5 text-xs text-violet-700"
+                                >
+                                    <i class="fa-solid fa-clipboard-list" />
+                                    <span>{{ t.competency.plan.inIdp.replace('{n}', String(plannedCount(row))) }}</span>
+                                    <button
+                                        v-if="canReplan"
+                                        type="button"
+                                        class="ml-auto inline-flex items-center gap-1 rounded-md border border-violet-200 bg-white px-2 py-0.5 font-semibold text-violet-700 hover:bg-violet-100"
+                                        @click="startReplan(row)"
+                                    >
+                                        <i class="fa-solid fa-pen text-[10px]" />
+                                        {{ t.competency.plan.editPlans }}
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </template>
             </FormSection>
 
-            <!-- 3. Development plans for the Areas of Development -->
-            <FormSection
-                v-if="planOptions && (cards.length || alreadyPlanned.length)"
-                :step="3"
-                :title="t.competency.plan.sectionTitle"
-                :hint="t.competency.plan.sectionHint"
-                icon="fa-solid fa-route"
-                :complete="incomplete === 0"
-            >
-                <template #aside>
-                    <span
-                        v-if="cards.length"
-                        class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        :class="incomplete ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'"
-                    >
-                        {{ t.competency.plan.ready.replace('{n}', String(cards.length - incomplete)).replace('{total}', String(cards.length)) }}
-                    </span>
-                </template>
-
-                <p v-if="!planOptions.package" class="rounded-md border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                    {{ t.competency.plan.noCycle }}
-                </p>
-
-                <template v-else>
-                    <p v-if="cards.length" class="flex items-start gap-2 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                        <i class="fa-solid fa-lock mt-0.5 text-slate-400" />
-                        {{ t.competency.plan.lockNote.replace('{cycle}', planOptions.package.name) }}
-                    </p>
-
-                    <AssessmentPlanCard
-                        v-for="row in cards"
-                        :key="row.competencyId"
-                        :row="row"
-                        :plans="plans"
-                        :target-label="targetLabel(row)"
-                        :reached-label="reachedLabel(row)"
-                    />
-
-                    <!-- Already planned by this year's assessment -->
-                    <div v-if="alreadyPlanned.length" class="space-y-1.5">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ t.competency.plan.alreadyTitle }}</div>
-                        <div
-                            v-for="row in alreadyPlanned"
-                            :key="row.competencyId"
-                            class="flex items-center gap-2 rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-700"
-                        >
-                            <i class="fa-solid fa-clipboard-list" />
-                            <span v-if="row.competency?.code" class="shrink-0 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">{{ row.competency.code }}</span>
-                            <span class="font-medium">{{ row.competency ? localName(row.competency) : `#${row.competencyId}` }}</span>
-                            <span class="ml-auto">{{ t.competency.plan.inIdp.replace('{n}', String(plannedCount(row))) }}</span>
-                            <button
-                                v-if="canReplan"
-                                type="button"
-                                class="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-white px-2 py-1 font-semibold text-violet-700 hover:bg-violet-100"
-                                @click="startReplan(row)"
-                            >
-                                <i class="fa-solid fa-pen text-[10px]" />
-                                {{ t.competency.plan.editPlans }}
-                            </button>
-                        </div>
-                    </div>
-                </template>
-            </FormSection>
         </form>
         <template #footer>
             <span v-if="formMatrix && unscored" class="mr-auto text-xs text-slate-400">
                 {{ t.competency.stillToScore.replace('{n}', String(unscored)) }}
+            </span>
+            <span v-else-if="formMatrix && missingDescriptions" class="mr-auto text-xs text-amber-700">
+                {{ t.competency.stillToDescribe.replace('{n}', String(missingDescriptions)) }}
             </span>
             <span v-else-if="formMatrix && incomplete" class="mr-auto text-xs text-amber-700">
                 {{ t.competency.plan.stillToPlan.replace('{n}', String(incomplete)) }}
@@ -481,7 +536,7 @@ defineExpose({ open })
             <button
                 type="submit"
                 form="competency-form"
-                :disabled="form.processing || !formMatrix || unscored > 0 || incomplete > 0"
+                :disabled="form.processing || !formMatrix || unscored > 0 || missingDescriptions > 0 || incomplete > 0"
                 class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
             >
                 {{ t.competency.save }}

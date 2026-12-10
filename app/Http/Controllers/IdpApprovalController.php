@@ -98,6 +98,10 @@ class IdpApprovalController extends Controller
             return back()->with('error', 'The planning for this program has not been approved yet, so its result cannot be filed.');
         }
 
+        if ($idp->needsEmployeeDetails()) {
+            return back()->with('error', 'Fill in the target, unit and start date of this plan before filing its result.');
+        }
+
         $status = $idp->resultApproval()->value('status');
 
         if (in_array($status, ['pending', 'approved'], true)) {

@@ -75,6 +75,7 @@ const emit = defineEmits<{
     (e: 'edit', plan: Plan): void
     (e: 'delete', plan: Plan): void
     (e: 'file-result', plan: Plan): void
+    (e: 'fill-details', plan: Plan): void
     (e: 'submit-result', plan: Plan): void
     (e: 'act', plan: Plan, decision: 'approve' | 'reject'): void
     (e: 'open-chain', plan: Plan): void
@@ -303,6 +304,7 @@ const countLabel = computed(() => {
                         @edit="emit('edit', row.plan)"
                         @delete="emit('delete', row.plan)"
                         @file-result="emit('file-result', row.plan)"
+                        @fill-details="emit('fill-details', row.plan)"
                         @submit-result="emit('submit-result', row.plan)"
                         @act="(d) => emit('act', row.plan, d)"
                         @open-chain="emit('open-chain', row.plan)"

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FillAssessmentPlanDetailsRequest;
 use App\Http\Requests\UpdateAssessmentPlanRequest;
 use App\Models\IndividualDevelopmentPlan;
 use App\Services\Facecard\AssessmentPlanRules;
@@ -40,6 +41,24 @@ class AssessmentPlanController extends Controller
         });
 
         return back()->with('success', 'Development plan updated.');
+    }
+
+    /**
+     * The employee fills in the target, unit and time frame of a plan the
+     * assessment made without key behavior. Authorized by the request. The
+     * plan stays approved: these are the employee's own numbers.
+     */
+    public function fillDetails(FillAssessmentPlanDetailsRequest $request, IndividualDevelopmentPlan $idp): RedirectResponse
+    {
+        $this->locked($idp, function (IndividualDevelopmentPlan $plan) use ($request) {
+            if ($problems = $this->rules->checkEmployeeDetails($plan, $request->validated())) {
+                throw ValidationException::withMessages($problems);
+            }
+
+            $this->plans->fillEmployeeDetails($plan, $request->validated());
+        });
+
+        return back()->with('success', 'Plan details saved. You can file its result now.');
     }
 
     public function destroy(Request $request, IndividualDevelopmentPlan $idp): RedirectResponse

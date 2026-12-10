@@ -48,8 +48,9 @@ class AssessmentPlanRules
         foreach ($needed as $competencyId => ['competency' => $competency, 'target' => $target]) {
             $plan = $posted[$competencyId] ?? null;
 
-            if ($plan === null || ! in_array($plan['mode'] ?? null, ['with', 'without'], true)) {
-                $errors[$competencyId] = ['mode' => 'Choose a development plan — with or without key behavior.'];
+            // A new plan always names the key behaviors it develops.
+            if ($plan === null || ($plan['mode'] ?? null) !== 'with') {
+                $errors[$competencyId] = ['key_behavior_ids' => 'Pick the key behaviors this plan develops.'];
 
                 continue;
             }
@@ -60,9 +61,7 @@ class AssessmentPlanRules
                 continue;
             }
 
-            $problems = $plan['mode'] === 'with'
-                ? $this->checkBehaviors($plan, $offered[$target?->id] ?? [])
-                : [];
+            $problems = $this->checkBehaviors($plan, $offered[$target?->id] ?? []);
 
             $problems += $this->checkDetails($competency, $plan, $modelIds);
 
@@ -118,6 +117,14 @@ class AssessmentPlanRules
 
             // A plan whose result is pending or approved may not be dropped.
             $existing = $byCompetency->get(AssessmentPlanService::nameKey($competency->name_en), collect());
+
+            // Without key behavior is no longer offered; only a competency
+            // already planned that way may keep it.
+            if ($mode === 'without' && ! $existing->contains(fn ($row) => $row->key_behavior_id === null)) {
+                $errors[$competencyId] = ['key_behavior_ids' => 'Pick the key behaviors this plan develops.'];
+
+                continue;
+            }
             $keep = match ($mode) {
                 'remove' => [],
                 'without' => [0],
@@ -196,6 +203,26 @@ class AssessmentPlanRules
     }
 
     /**
+     * Why the employee's target / unit / time frame for an assessment plan
+     * can't be saved; empty when it can.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, string>
+     */
+    public function checkEmployeeDetails(IndividualDevelopmentPlan $plan, array $data): array
+    {
+        if (! $plan->employeeSetsDetails()) {
+            return ['plan' => 'The target of this plan is set by the assessor.'];
+        }
+
+        if ($this->plans->settledIds([$plan->id]) !== []) {
+            return ['plan' => 'The result of this plan has been submitted, so the plan can no longer be changed.'];
+        }
+
+        return $this->checkTargets($data);
+    }
+
+    /**
      * Why one plan can't be removed (IDP page), or null when it can: its result
      * is settled, or it is the last plan of a competency the assessment still
      * finds short of its target — an Area of Development keeps a plan, as the
@@ -221,10 +248,11 @@ class AssessmentPlanRules
     }
 
     /**
-     * The fields every assessment plan carries — development model (of the
-     * active cycle), program (the IDP form's own cross-master rules), target,
-     * unit and time frame. What `$current` already stores is exempt, as on the
-     * IDP form, so a since-changed master never blocks an unrelated edit.
+     * The fields the assessor sets — development model (of the active cycle)
+     * and program (the IDP form's own cross-master rules). The target, unit and
+     * time frame are the employee's ({@see checkEmployeeDetails()}). What
+     * `$current` already stores is exempt, as on the IDP form, so a
+     * since-changed master never blocks an unrelated edit.
      *
      * @param  array<string, mixed>  $plan
      * @param  list<int>  $modelIds  the active package's development models
@@ -252,6 +280,19 @@ class AssessmentPlanRules
                 $problems['development_program'] = reset($rule);
             }
         }
+
+        return $problems;
+    }
+
+    /**
+     * Target, unit and time frame.
+     *
+     * @param  array<string, mixed>  $plan
+     * @return array<string, string>
+     */
+    private function checkTargets(array $plan): array
+    {
+        $problems = [];
 
         $target = $plan['target'] ?? null;
         if ($target === null || $target === '' || ! is_numeric($target) || $target < 0) {

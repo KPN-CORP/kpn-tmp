@@ -34,8 +34,9 @@ use Illuminate\Validation\ValidationException;
  *  - **with key behavior** — one plan per chosen key behavior of the
  *    competency's **target** level (what the employee has to reach).
  *
- * The plan details (development model, program, target + unit, time frame) are
- * set once per competency and shared by its plans. The plans are filed under
+ * The assessor sets the development model and program, once per competency and
+ * shared by its plans. The employee fills in each plan's target, unit and time
+ * frame on their IDP ({@see fillEmployeeDetails()}) before filing its result. The plans are filed under
  * the **active** development-model package, approved on creation, and sit
  * outside the employee's own plan set ({@see IndividualDevelopmentPlan::scopeOwn()}):
  * never submitted, never withdrawn. The employee only files their results.
@@ -267,6 +268,7 @@ class AssessmentPlanService
      * @param  array<int, int>  $scores  competency id => level id reached
      * @param  array<int, array<string, mixed>>  $newPlans  competency id => plan fields (validated)
      * @param  array<int, array<string, mixed>>  $replans  competency id => plan fields (validated)
+     * @param  array<int, string|null>  $descriptions  competency id => the assessor's description
      * @return array{created: int, updated: int, removed: int}
      */
     public function saveWithPlans(
@@ -278,8 +280,9 @@ class AssessmentPlanService
         array $scores,
         array $newPlans,
         array $replans,
+        array $descriptions = [],
     ): array {
-        return DB::connection('mysql')->transaction(function () use ($employeeId, $date, $grade, $priority, $matrix, $scores, $newPlans, $replans) {
+        return DB::connection('mysql')->transaction(function () use ($employeeId, $date, $grade, $priority, $matrix, $scores, $newPlans, $replans, $descriptions) {
             $existing = CompetencyAssessment::where('employee_id', $employeeId)
                 ->where('period', $date->year)
                 ->lockForUpdate()
@@ -302,7 +305,7 @@ class AssessmentPlanService
             $settled = $this->settledIds($outside->pluck('id'));
             $dropped = $outside->reject(fn ($plan) => in_array($plan->id, $settled, true))->each->delete()->count();
 
-            $assessment = $this->assessments->save($employeeId, $date, $grade, $priority, $matrix, $scores);
+            $assessment = $this->assessments->save($employeeId, $date, $grade, $priority, $matrix, $scores, $descriptions);
 
             $created = $this->create($assessment, $needed, $newPlans);
             $changed = $this->replan($assessment, $replans);
@@ -418,14 +421,33 @@ class AssessmentPlanService
         $plan->update($this->detailAttributes($data));
     }
 
+    /** The employee's target, unit and time frame for an assessment plan. */
+    public function fillEmployeeDetails(IndividualDevelopmentPlan $plan, array $data): void
+    {
+        $plan->update($this->targetAttributes($data));
+    }
+
     // --- Internals --------------------------------------------------------------
 
-    /** @return array<string, mixed> the columns the shared plan details write */
+    /**
+     * The columns the assessor writes: model and program only. The target,
+     * unit and time frame are the employee's, so a re-plan never overwrites
+     * them.
+     *
+     * @return array<string, mixed>
+     */
     private function detailAttributes(array $plan): array
     {
         return [
             'development_model_id' => (int) $plan['development_model_id'],
             'development_program' => trim((string) $plan['development_program']),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function targetAttributes(array $plan): array
+    {
+        return [
             'target' => (float) $plan['target'],
             'uom' => $plan['uom'],
             'time_frame_start' => self::date($plan['time_frame_start']),

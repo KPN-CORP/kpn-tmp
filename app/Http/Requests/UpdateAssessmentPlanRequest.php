@@ -29,13 +29,11 @@ class UpdateAssessmentPlanRequest extends FormRequest
      */
     public function rules(): array
     {
+        // The assessor picks the model and program; the target and time frame
+        // are the employee's (FillAssessmentPlanDetailsRequest).
         return [
             'development_model_id' => ['required', 'integer'],
             'development_program' => ['required', 'string', 'max:1000'],
-            'target' => ['required', 'numeric', 'min:0', 'max:9999999999'],
-            'uom' => ['required', 'string', 'max:50'],
-            'time_frame_start' => ['required', 'date'],
-            'time_frame_end' => ['nullable', 'date', 'after_or_equal:time_frame_start'],
         ];
     }
 }

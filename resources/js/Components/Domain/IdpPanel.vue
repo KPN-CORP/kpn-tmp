@@ -603,16 +603,26 @@ function openCreate(modelId: number) {
 // its competency and key behavior are fixed, and it stays approved.
 const assessmentPlan = ref<Plan | null>(null)
 const assessmentPlanOpen = ref(false)
+/** Who is editing: the assessor (model + program) or the employee (target + time frame). */
+const assessmentPlanMode = ref<'assessor' | 'employee'>('assessor')
+
+/** The employee fills in the target and time frame of a plan made without key behavior. */
+function openFillDetails(plan: Plan) {
+    assessmentPlan.value = plan
+    assessmentPlanMode.value = 'employee'
+    assessmentPlanOpen.value = true
+}
 
 // The actions column also shows when only assessment plans can be changed
 // (the profile's tab is otherwise view-only).
 const hasAssessmentActions = computed(() =>
-    props.developmentModels.some((m) => m.plans.some((p) => p.stage.from_assessment && (p.stage.can_edit || p.stage.can_delete))),
+    props.developmentModels.some((m) => m.plans.some((p) => p.stage.from_assessment && (p.stage.can_edit || p.stage.can_delete || p.stage.can_fill_details))),
 )
 
 function openEdit(plan: Plan) {
     if (plan.stage.from_assessment) {
         assessmentPlan.value = plan
+        assessmentPlanMode.value = 'assessor'
         assessmentPlanOpen.value = true
         return
     }
@@ -1066,6 +1076,7 @@ defineExpose({ openUpload })
                 @edit="openEdit"
                 @delete="askDelete"
                 @file-result="openResult"
+                @fill-details="openFillDetails"
                 @submit-result="askSubmitResult"
                 @act="decideOnResult"
                 @open-chain="openResultChain"
@@ -1530,6 +1541,9 @@ defineExpose({ openUpload })
             :show="assessmentPlanOpen"
             :plan="assessmentPlan"
             :options="assessmentOptions"
+            :mode="assessmentPlanMode"
+            :units="options.unitsOfMeasurement"
+            :program-label="assessmentPlan ? localize(programLabels, assessmentPlan.development_program) : ''"
             :competency-label="assessmentPlan ? localize(competencyLabels, assessmentPlan.competency_name) : ''"
             @close="assessmentPlanOpen = false"
         />

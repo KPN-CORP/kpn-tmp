@@ -19,13 +19,15 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
 /**
  * Bulk-import the competency matrix per grade (Facecard Settings -> Matrix
  * Grade). One row per target, keyed by header: `period`, `grade`, `competency`,
- * `target_level`.
+ * `target_level`, plus the optional `business_unit` / `position` that narrow
+ * the matrix (blank = every unit / every position).
  *
  * - `competency` is the competency's code or its English name (code first).
  * - `target_level` is `0` for level 0, or the rung's number on that
  *   competency's ladder (1, 2, …) — or its code or English name.
  *
- * Rows are grouped by period + grade, and each group is **merged** into that
+ * Rows are grouped by period + grade + business unit + position (each is its
+ * own matrix), and each group is **merged** into that
  * grade: a competency the grade already holds has its target updated, a new
  * one is added, and nothing the file leaves out is removed. A partial file is
  * therefore always safe; taking a competency off a grade is done on the Matrix
@@ -87,8 +89,9 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
                 continue;
             }
 
-            $key = $target['period'].'|'.mb_strtolower($target['grade']);
-            $groups[$key] ??= ['period' => $target['period'], 'grade' => $target['grade'], 'targets' => [], 'ranges' => null, 'rangeLine' => null, 'broken' => false];
+            $key = $target['period'].'|'.mb_strtolower($target['grade'])
+                .'|'.mb_strtolower((string) $target['business_unit']).'|'.mb_strtolower((string) $target['position']);
+            $groups[$key] ??= ['period' => $target['period'], 'grade' => $target['grade'], 'business_unit' => $target['business_unit'], 'position' => $target['position'], 'targets' => [], 'ranges' => null, 'rangeLine' => null, 'broken' => false];
 
             // The verdict cut-offs, optional, and the same on every row of a grade.
             $ranges = $this->ranges($line, collect($row));
@@ -99,7 +102,7 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
                     $groups[$key]['ranges'] = $ranges;
                     $groups[$key]['rangeLine'] = $line;
                 } elseif ($groups[$key]['ranges'] !== $ranges) {
-                    $this->fail($line, "recommended_min / need_development_min differ from row {$groups[$key]['rangeLine']} of {$target['period']} / {$target['grade']}.");
+                    $this->fail($line, "recommended_min / need_development_min differ from row {$groups[$key]['rangeLine']} of {$this->label($target)}.");
                     $groups[$key]['broken'] = true;
                 }
             }
@@ -116,7 +119,7 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
                 continue; // the reason is already reported on its row
             }
 
-            $this->writeGrade($group['period'], $group['grade'], $group['targets'], $group['ranges'], $group['rangeLine']);
+            $this->writeGrade($group, $group['targets'], $group['ranges'], $group['rangeLine']);
         }
     }
 
@@ -150,12 +153,15 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
      * Read one row into a period, grade, competency and level, or report why it
      * can't be. Null means the row is skipped (a blank row included).
      *
-     * @return array{period: int, grade: string, competency: Competency, level: ?CompetencyProficiencyLevel}|null
+     * @return array{period: int, grade: string, business_unit: ?string, position: ?string, competency: Competency, level: ?CompetencyProficiencyLevel}|null
      */
     private function resolve(int $line, Collection $row): ?array
     {
         $period = $this->cell($row, 'period');
         $grade = $this->cell($row, 'grade');
+        // Blank = every unit / every position; spelled as the master spells it.
+        $businessUnit = $this->rules->canonicalBusinessUnit($this->cell($row, 'business_unit'));
+        $position = $this->rules->canonicalPosition($this->cell($row, 'position'));
         $competencyCell = $this->cell($row, 'competency_code');
         $levelCell = $this->cell($row, 'target_level');
 
@@ -181,6 +187,14 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
             return $this->fail($line, 'grade may not exceed 25 characters.');
         }
 
+        if ($businessUnit !== null && mb_strlen($businessUnit) > 100) {
+            return $this->fail($line, 'business_unit may not exceed 100 characters.');
+        }
+
+        if ($position !== null && mb_strlen($position) > 255) {
+            return $this->fail($line, 'position may not exceed 255 characters.');
+        }
+
         $competency = $this->lookup->competency($competencyCell);
 
         if ($competency === null) {
@@ -196,27 +210,37 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
             }
         }
 
-        $key = $year.'|'.mb_strtolower($grade).'|'.$competency->id;
+        $cell = ['period' => $year, 'grade' => $grade, 'business_unit' => $businessUnit, 'position' => $position];
+
+        $key = $year.'|'.mb_strtolower($grade).'|'.mb_strtolower((string) $businessUnit).'|'.mb_strtolower((string) $position).'|'.$competency->id;
         if (isset($this->seen[$key])) {
-            return $this->fail($line, "'{$competency->name_en}' for {$year} / {$grade} is already listed on row {$this->seen[$key]}.");
+            return $this->fail($line, "'{$competency->name_en}' for {$this->label($cell)} is already listed on row {$this->seen[$key]}.");
         }
         $this->seen[$key] = $line;
 
-        return ['period' => $year, 'grade' => $grade, 'competency' => $competency, 'level' => $level];
+        return $cell + ['competency' => $competency, 'level' => $level];
     }
 
     /**
      * Merge one grade's rows into what it already stores and save it.
      *
+     * @param  array{period: int, grade: string, business_unit: ?string, position: ?string}  $cell
      * @param  list<array{line: int, competency: Competency, level: ?CompetencyProficiencyLevel}>  $targets
      */
-    private function writeGrade(int $period, string $grade, array $targets, ?array $ranges = null, ?int $rangeLine = null): void
+    private function writeGrade(array $cell, array $targets, ?array $ranges = null, ?int $rangeLine = null): void
     {
-        $current = MatrixGrade::with('competencies')->where('period', $period)->where('grade', $grade)->first();
+        ['period' => $period, 'grade' => $grade, 'business_unit' => $businessUnit, 'position' => $position] = $cell;
 
-        if ($error = $this->rules->gradeError($grade, $current)) {
+        $current = MatrixGrade::with('competencies')->forScope($period, $grade, $businessUnit, $position)->first();
+
+        $problems = array_values(array_filter([
+            $this->rules->gradeError($grade, $current),
+            ...array_values($this->rules->scopeErrors($businessUnit, $position, $current)),
+        ]));
+
+        if ($problems !== []) {
             foreach ($targets as $target) {
-                $this->fail($target['line'], $error);
+                $this->fail($target['line'], implode(' ', $problems));
             }
 
             return;
@@ -271,6 +295,8 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
             $this->matrix->save($current, [
                 'period' => $period,
                 'grade' => $current?->grade ?? $grade,
+                'business_unit' => $current?->business_unit ?? $businessUnit,
+                'position' => $current?->position ?? $position,
             ] + ($ranges ?? []) + [
                 'competencies' => collect($merged)->map(fn ($levelId, $competencyId) => [
                     'competency_id' => $competencyId,
@@ -318,6 +344,18 @@ class MatrixGradeImport implements ReportsImportOutcome, ToCollection, WithHeadi
         }
 
         return ['recommended_min' => (int) $recommended, 'need_development_min' => (int) $needDevelopment];
+    }
+
+    /**
+     * "2026 / 3A", plus the scope when it is narrowed: "2026 / 3A / Cement / Plant Manager".
+     *
+     * @param  array{period: int, grade: string, business_unit?: ?string, position?: ?string}  $cell
+     */
+    private function label(array $cell): string
+    {
+        return implode(' / ', array_filter([
+            $cell['period'], $cell['grade'], $cell['business_unit'] ?? null, $cell['position'] ?? null,
+        ], fn ($part) => $part !== null && $part !== ''));
     }
 
     private function fail(int $line, string $message): null

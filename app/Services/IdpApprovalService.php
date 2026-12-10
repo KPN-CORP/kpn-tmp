@@ -150,6 +150,12 @@ class IdpApprovalService
                 ]);
             }
 
+            if ($plan->needsEmployeeDetails()) {
+                throw ValidationException::withMessages([
+                    'approval' => 'Fill in the target, unit and start date of this plan before submitting its result.',
+                ]);
+            }
+
             // A NEW row per round, never an overwrite: a rejected result that is
             // filed again keeps the earlier round, its decisions and what it
             // said, so the log can show both and what changed between them.

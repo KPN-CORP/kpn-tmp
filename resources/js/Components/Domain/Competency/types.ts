@@ -37,6 +37,10 @@ export interface ScoreView {
     target: LevelRef
     achieved: LevelRef
     met: boolean
+    /** Levels above (+) or below (-) the target. Absent on a matrix comparison. */
+    gap?: number
+    /** The assessor's description — given when the score is off target. */
+    description?: string | null
     /** False only when comparing against another grade's matrix and this competency was never scored. */
     assessed?: boolean
     /** IDP plans this assessment created for the competency. */
@@ -85,6 +89,9 @@ export interface MatrixCompetency {
 export interface MatrixGradeView extends Ranges {
     period: number
     grade: string
+    /** Which matrix applied to this employee — null = every unit / every position. */
+    business_unit: string | null
+    position: string | null
     targets: { competency_id: number; target_sequence: number; target_level_id: number }[]
 }
 

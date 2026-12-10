@@ -24,6 +24,7 @@ import { bands, bandText, VERDICT_TONE, verdictFor } from '@/Components/Domain/v
 import { useLocale } from '@/Composables/useLocale'
 import { formatDate } from '@/Composables/useDate'
 import type { AssessmentPlanOptions } from '@/types/idp'
+import { SCORE_STATUS_STYLE, scoreStatus, type ScoreStatus } from '@/Components/Domain/Competency/scoreStatus'
 import type { Assessment, AssessmentMatrix, ScoreView } from '@/Components/Domain/Competency/types'
 
 export type { Assessment, AssessmentMatrix } from '@/Components/Domain/Competency/types'
@@ -125,6 +126,33 @@ const comparedMatrix = computed(() =>
         ? props.matrix.grades.find((g) => g.period === current.value!.period && g.grade === compareGrade.value) ?? null
         : null,
 )
+
+/** The assessor's descriptions, by competency — read whichever matrix the table compares against. */
+const descriptionById = computed(
+    () => new Map((current.value?.scores ?? []).map((s) => [s.competency_id, s.description ?? ''])),
+)
+
+/** "+1" / "−1" / "0": levels above or below the target. */
+function gapText(s: ScoreView): string {
+    const gap = (s.achieved.sequence ?? 0) - (s.target.sequence ?? 0)
+    return gap > 0 ? `+${gap}` : gap < 0 ? `−${-gap}` : '0'
+}
+
+function gapTone(s: ScoreView): string {
+    const gap = (s.achieved.sequence ?? 0) - (s.target.sequence ?? 0)
+    return gap > 0 ? 'text-emerald-700' : gap < 0 ? 'text-amber-700' : 'text-slate-500'
+}
+
+/** Strength (above target), Meet (on it) or Area of Development (below). */
+function statusOf(s: ScoreView): ScoreStatus {
+    return scoreStatus(s.achieved.sequence ?? 0, s.target.sequence ?? 0)
+}
+
+function statusLabel(status: ScoreStatus): string {
+    return status === 'strength' ? t.value.competency.strength
+        : status === 'meet' ? t.value.competency.meet
+        : t.value.competency.areaOfDevelopment
+}
 
 const scores = computed<ScoreView[]>(() => {
     const a = current.value
@@ -311,6 +339,7 @@ const radarMax = computed(() =>
                                     <th class="border border-border px-2 py-1.5 text-left">{{ t.competency.competency }}</th>
                                     <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.target }}</th>
                                     <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.actual }}</th>
+                                    <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.gap }}</th>
                                     <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.status }}</th>
                                 </tr>
                             </thead>
@@ -319,12 +348,24 @@ const radarMax = computed(() =>
                                     <td class="border border-border px-2 py-1.5">
                                         <div class="font-medium text-slate-700">{{ localName(s) }}</div>
                                         <div v-if="s.competency_type" class="text-[11px] text-slate-400">{{ s.competency_type }}</div>
+                                        <p
+                                            v-if="descriptionById.get(s.competency_id)"
+                                            class="mt-1 whitespace-pre-line text-[11px] leading-relaxed text-slate-600"
+                                        >
+                                            <i class="fa-regular fa-comment-dots mr-1 text-slate-300" />{{ descriptionById.get(s.competency_id) }}
+                                        </p>
                                     </td>
                                     <td class="border border-border px-2 py-1.5 text-center text-slate-600" :title="s.target.name_en ?? ''">
                                         {{ levelLabel(s.target) }}
                                     </td>
                                     <td class="border border-border px-2 py-1.5 text-center text-slate-600" :title="s.achieved.name_en ?? ''">
                                         {{ s.assessed === false ? '—' : levelLabel(s.achieved) }}
+                                    </td>
+                                    <td
+                                        class="border border-border px-2 py-1.5 text-center font-mono font-semibold tabular-nums"
+                                        :class="s.assessed === false ? 'text-slate-300' : gapTone(s)"
+                                    >
+                                        {{ s.assessed === false ? '—' : gapText(s) }}
                                     </td>
                                     <td class="border border-border px-2 py-1.5 text-center">
                                         <span
@@ -337,10 +378,10 @@ const radarMax = computed(() =>
                                         <span
                                             v-else
                                             class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                            :class="s.met ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                            :class="SCORE_STATUS_STYLE[statusOf(s)].chip"
                                         >
-                                            <i :class="s.met ? 'fa-solid fa-check' : 'fa-solid fa-arrow-trend-up'" />
-                                            {{ s.met ? t.competency.strength : t.competency.areaOfDevelopment }}
+                                            <i :class="SCORE_STATUS_STYLE[statusOf(s)].icon" />
+                                            {{ statusLabel(statusOf(s)) }}
                                         </span>
                                         <span
                                             v-if="s.planned"

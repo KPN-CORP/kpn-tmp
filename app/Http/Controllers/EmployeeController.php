@@ -317,9 +317,11 @@ class EmployeeController extends Controller
             'successorLabel' => $this->successorLabel($resultSummary),
             'movements' => FacecardVisibility::block($this->movements($employeeId), $visible, 'internal_movement'),
             'movementAttributes' => self::MOVEMENT_ATTRIBUTES,
-            // Every period + grade's matrix: the proposed grade picks the one
-            // an assessment is scored against.
-            'assessmentMatrix' => $assessmentMatrix = app(MatrixGradeSettingService::class)->forAssessment(),
+            // Every period + grade's matrix that applies to this employee's
+            // business unit and position (the most specific one): the proposed
+            // grade picks the one an assessment is scored against.
+            'assessmentMatrix' => $assessmentMatrix = app(MatrixGradeSettingService::class)
+                ->forAssessment($employee->group_company, $employee->designation_name),
             // What the assessment drawer needs to turn an Area of Development
             // into IDP plans; only someone who may input an assessment uses it.
             'assessmentPlanOptions' => $user->can('input_competency_assessment')

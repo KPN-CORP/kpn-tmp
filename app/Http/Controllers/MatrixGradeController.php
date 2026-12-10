@@ -12,8 +12,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Facecard Settings -> Matrix Grade: for each period and corporate grade, the
- * competencies expected at that grade and the target proficiency level of each.
+ * Facecard Settings -> Matrix Grade: for each period and corporate grade —
+ * optionally narrowed to a business unit and/or a position — the competencies expected at that grade and the target proficiency level of each.
  */
 class MatrixGradeController extends Controller
 {
@@ -32,6 +32,9 @@ class MatrixGradeController extends Controller
             'competencies' => fn () => $this->options->competencies(),
             'proficiencyLevels' => fn () => $this->options->proficiencyLevels(),
             'grades' => fn () => $this->corporate->grades(),
+            // A cell may be narrowed to one unit and/or one position.
+            'businessUnits' => fn () => $this->corporate->businessUnits(),
+            'positionsByBusinessUnit' => fn () => $this->corporate->positionsByBusinessUnit(),
         ]);
     }
 

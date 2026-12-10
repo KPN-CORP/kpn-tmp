@@ -307,6 +307,11 @@ class IdpService
                 'can_delete' => $fromAssessment
                     ? $canEditAssessment && ! $settled
                     : $canManage && ! $frozen && ! $settled,
+                // The assessor picked only the model and program; the employee
+                // sets the target, unit and time frame here, and files no
+                // result until they have.
+                'needs_details' => $plan->needsEmployeeDetails(),
+                'can_fill_details' => $plan->employeeSetsDetails() && $canManage && ! $settled,
                 'assessment_competency_id' => $fromAssessment
                     ? $assessmentCompetencyIds->get(AssessmentPlanService::nameKey($plan->competency_name))
                     : null,
@@ -320,6 +325,7 @@ class IdpService
                     // once this row's planning is signed off.
                     'can_submit' => $canManage
                         && $plan->isPlanningApproved()
+                        && ! $plan->needsEmployeeDetails()
                         && in_array($resultStatus, [null, 'rejected'], true),
                     'can_act' => $result
                         ? $presenter->approval($result, $viewerEmpId)['can_act']

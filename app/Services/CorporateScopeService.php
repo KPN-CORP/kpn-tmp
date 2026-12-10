@@ -120,6 +120,43 @@ class CorporateScopeService
     }
 
     /**
+     * Positions (`employees.designation_name`) grouped by the business unit
+     * the employees holding them sit in (`group_company`, resolved onto the
+     * master unit). A position held in several units is listed under each.
+     *
+     * @return array<string, list<string>>
+     */
+    public function positionsByBusinessUnit(): array
+    {
+        return $this->once('positionsByBusinessUnit', fn () => $this->group(
+            fn () => Employee::query()
+                ->select('group_company', 'designation_name')
+                ->whereNotNull('group_company')
+                ->whereNotNull('designation_name')
+                ->distinct()
+                ->toBase()
+                ->get(),
+            fn ($row) => [$row->group_company, $row->designation_name],
+            $this->businessUnits(),
+        ));
+    }
+
+    /**
+     * Every position, across all units, sorted.
+     *
+     * @return list<string>
+     */
+    public function positions(): array
+    {
+        return $this->once('positions', function () {
+            $all = array_values(array_unique(array_merge(...array_values($this->positionsByBusinessUnit()) ?: [[]])));
+            sort($all, SORT_NATURAL | SORT_FLAG_CASE);
+
+            return $all;
+        });
+    }
+
+    /**
      * Read a corporate table and fold it into a nested map of ordered, distinct
      * lists.
      *

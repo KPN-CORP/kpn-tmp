@@ -5,6 +5,7 @@ namespace App\Services\Facecard;
 use App\Models\CompetencyAssessment;
 use App\Models\CompetencyAssessmentScore;
 use App\Models\CompetencyProficiencyLevel;
+use App\Models\Employee;
 use App\Models\IndividualDevelopmentPlan;
 use App\Models\MatrixGrade;
 use App\Services\Idp\IdpStageService;
@@ -17,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * A competency assessment scored against the Matrix Grade of the employee's
  * proposed grade (Facecard Settings).
  *
- * The proposed grade + the assessment's year pick one matrix; every competency
+ * The proposed grade + the assessment's year pick one matrix — the most
+ * specific one for the employee's business unit and position; every competency
  * in it is scored with the level the employee reached on that competency's own
  * ladder (0 = level 0). A competency is **met** when the level reached is at
  * least the matrix's target, compared by position on the ladder.
@@ -42,12 +44,36 @@ class CompetencyAssessmentService
         'scores.achievedLevel',
     ];
 
-    public function matrixFor(int $period, string $grade): ?MatrixGrade
+    /**
+     * The matrix an employee of this business unit and position is scored
+     * against for the grade: the most specific one that applies
+     * ({@see MatrixGrade::scopeApplicableTo()}), falling back to the
+     * grade-wide one.
+     */
+    public function matrixFor(int $period, string $grade, ?string $businessUnit = null, ?string $position = null): ?MatrixGrade
     {
         return MatrixGrade::with('competencies.competency')
             ->where('period', $period)
             ->where('grade', $grade)
+            ->applicableTo($businessUnit, $position)
             ->first();
+    }
+
+    /**
+     * The employee's business unit and position, as matrixFor() matches them;
+     * both null when kpncorp can't be read (only grade-wide matrices apply).
+     *
+     * @return array{0: string|null, 1: string|null}
+     */
+    public function scopeOf(string $employeeId): array
+    {
+        try {
+            $employee = Employee::where('employee_id', $employeeId)->first(['group_company', 'designation_name']);
+        } catch (\Throwable) {
+            return [null, null];
+        }
+
+        return [$employee?->group_company, $employee?->designation_name];
     }
 
     /**
@@ -65,7 +91,7 @@ class CompetencyAssessmentService
     public function check(string $employeeId, int $period, string $grade, ?MatrixGrade $matrix, array $scores): array
     {
         if ($matrix === null) {
-            return ['grade' => "Grade '{$grade}' has no matrix grade for {$period}. Set it up in Facecard Settings -> Matrix Grade first."];
+            return ['grade' => "Grade '{$grade}' has no matrix grade for {$period} that applies to this employee's business unit and position. Set it up in Facecard Settings -> Matrix Grade first."];
         }
 
         $errors = [];
@@ -109,6 +135,37 @@ class CompetencyAssessmentService
     }
 
     /**
+     * Why a score's description is missing, keyed by competency id: every
+     * competency reached above or below its target (Strength / Area of
+     * Development) needs one. A Meet needs none.
+     *
+     * @param  array<int, int>  $scores  competency id => level id (0 = level 0)
+     * @param  array<int, string|null>  $descriptions  competency id => text
+     * @return array<int, string>
+     */
+    public function descriptionErrors(MatrixGrade $matrix, array $scores, array $descriptions): array
+    {
+        $matrix->loadMissing('competencies.targetProficiencyLevel');
+        $reached = CompetencyProficiencyLevel::whereIn('id', array_filter($scores))->pluck('sequence', 'id');
+        $errors = [];
+
+        foreach ($matrix->competencies as $target) {
+            $levelId = $scores[$target->competency_id] ?? null;
+            if ($levelId === null) {
+                continue;
+            }
+
+            $achieved = $levelId === 0 ? 0 : (int) ($reached[$levelId] ?? 0);
+            if ($achieved !== (int) ($target->targetProficiencyLevel?->sequence ?? 0)
+                && trim((string) ($descriptions[$target->competency_id] ?? '')) === '') {
+                $errors[$target->competency_id] = 'Describe this competency — it is above or below its target.';
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * Create or replace this employee's assessment for the year.
      *
      * The targets are copied from the matrix as it stands now. The auto-derived
@@ -117,6 +174,8 @@ class CompetencyAssessmentService
      * one.
      *
      * @param  array<int, int>  $scores  competency id => level id (0 = level 0)
+     * @param  array<int, string|null>|null  $descriptions  competency id => the
+     *                                                      assessor's description; null keeps the stored ones (the import)
      */
     public function save(
         string $employeeId,
@@ -125,8 +184,9 @@ class CompetencyAssessmentService
         ?string $priority,
         MatrixGrade $matrix,
         array $scores,
+        ?array $descriptions = null,
     ): CompetencyAssessment {
-        return DB::connection('mysql')->transaction(function () use ($employeeId, $date, $grade, $priority, $matrix, $scores) {
+        return DB::connection('mysql')->transaction(function () use ($employeeId, $date, $grade, $priority, $matrix, $scores, $descriptions) {
             $legacy = array_fill_keys(
                 array_map(fn (string $p) => "{$p}_score", CompetencyAssessment::getCompetencyMap()),
                 null,
@@ -144,6 +204,8 @@ class CompetencyAssessmentService
                 ],
             );
 
+            $descriptions ??= $assessment->scores()->pluck('description', 'competency_id')->all();
+
             // Nothing points at a score row, so the set is simply replaced.
             $assessment->scores()->delete();
 
@@ -152,6 +214,9 @@ class CompetencyAssessmentService
                     'competency_id' => $target->competency_id,
                     'target_proficiency_level_id' => $target->target_proficiency_level_id,
                     'achieved_proficiency_level_id' => ($scores[$target->competency_id] ?? 0) ?: null,
+                    'description' => filled($descriptions[$target->competency_id] ?? null)
+                        ? trim((string) $descriptions[$target->competency_id])
+                        : null,
                 ]);
             }
 
@@ -201,6 +266,9 @@ class CompetencyAssessmentService
                 'target' => $this->level($s->targetLevel),
                 'achieved' => $this->level($s->achievedLevel),
                 'met' => $achieved >= $target,
+                // Levels above (+) or below (-) the target.
+                'gap' => $achieved - $target,
+                'description' => $s->description,
                 // IDP plans this assessment created for the competency.
                 'planned' => count($own),
                 'plans' => $own,

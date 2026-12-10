@@ -197,7 +197,8 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
         }
 
         $scores = array_map(fn (array $s) => $s['level'], $group['scores']);
-        $matrix = $this->assessments->matrixFor($period, $group['proposed_grade']);
+        [$businessUnit, $position] = $this->assessments->scopeOf($employeeId);
+        $matrix = $this->assessments->matrixFor($period, $group['proposed_grade'], $businessUnit, $position);
         $errors = $this->assessments->check($employeeId, $period, $group['proposed_grade'], $matrix, $scores);
 
         if ($errors !== []) {

@@ -111,6 +111,23 @@ class IndividualDevelopmentPlan extends Model
         return $this->competency_assessment_id !== null;
     }
 
+    /**
+     * An assessment plan carries only the model and program the assessor
+     * picked; the employee fills in the target, unit and time frame. Until they
+     * do, no result can be filed against it.
+     */
+    public function needsEmployeeDetails(): bool
+    {
+        return $this->isFromAssessment()
+            && ($this->target === null || blank($this->uom) || $this->time_frame_start === null);
+    }
+
+    /** The employee — not the assessor — sets this plan's target and time frame. */
+    public function employeeSetsDetails(): bool
+    {
+        return $this->isFromAssessment();
+    }
+
     /** The employee's own plans — the set that goes through planning approval. */
     public function scopeOwn($query)
     {

@@ -7,13 +7,11 @@
  * or changes those drafts. The server mirrors each rule
  * (AssessmentPlanService / StoreCompetencyAssessmentRequest).
  */
-import { computed, ref, watch, type ComputedRef } from 'vue'
+import { computed, ref, type ComputedRef } from 'vue'
 import type { InertiaForm } from '@inertiajs/vue3'
-import { uomSelectOptions } from '@/Components/Domain/Idp/uom'
 import {
     modelSelectOptions,
     planDetailsComplete,
-    planDetailsPayload,
     programSelectOptions,
 } from '@/Components/Domain/Idp/assessmentPlanOptions'
 import { useLocale } from '@/Composables/useLocale'
@@ -22,7 +20,8 @@ import type { FormRow, KeyBehavior, PlanDraft, PlanMode, StoredPlan } from '@/Co
 
 export function blankPlan(start: string): PlanDraft {
     return {
-        mode: '',
+        // A new plan always names the key behaviors it develops.
+        mode: 'with',
         replan: false,
         key_behavior_ids: [],
         development_model_id: null,
@@ -99,12 +98,10 @@ export function useAssessmentPlans(ctx: Context) {
             time_frame_start: first?.time_frame_start ?? ctx.today(),
             time_frame_end: first?.time_frame_end ?? '',
         }
-        openCard.value = row.competencyId
     }
 
     function cancelReplan(row: FormRow) {
         form.plans[String(row.competencyId)] = blankPlan(ctx.today())
-        if (openCard.value === row.competencyId) openCard.value = firstIncomplete()
     }
 
     /** Key behaviors whose plan has its result submitted: they stay. */
@@ -135,9 +132,17 @@ export function useAssessmentPlans(ctx: Context) {
         return [...offered, ...extra]
     }
 
-    /** Re-planned plans can also be removed, once the competency is met. */
+    /**
+     * A new plan is always with key behavior. Re-planning also offers keeping a
+     * plan made without one (made before that option was dropped) and, once the
+     * competency is met, removing the plans.
+     */
     function modeOptions(row: FormRow): PlanMode[] {
-        return draft(row).replan && rowMet(row) !== false ? ['without', 'with', 'remove'] : ['without', 'with']
+        if (!draft(row).replan) return ['with']
+        const modes: PlanMode[] = ['with']
+        if (existingPlans(row).some((p) => p.key_behavior_id === null)) modes.unshift('without')
+        if (rowMet(row) !== false) modes.push('remove')
+        return modes
     }
 
     function modeDisabled(row: FormRow, mode: PlanMode): boolean {
@@ -173,10 +178,6 @@ export function useAssessmentPlans(ctx: Context) {
         return programSelectOptions(ctx.options(), row.competencyId, draft(row).development_model_id, locale.value)
     }
 
-    function unitOptions(row: FormRow) {
-        return uomSelectOptions(ctx.options()?.unitsOfMeasurement ?? [], locale.value, draft(row).uom)
-    }
-
     function setModel(row: FormRow, value: unknown) {
         const plan = draft(row)
         plan.development_model_id = value === null || value === '' ? null : Number(value)
@@ -190,9 +191,8 @@ export function useAssessmentPlans(ctx: Context) {
     }
 
     /**
-     * Copy the shared details (model, target, unit, dates) onto every other
-     * card; each keeps its own program when it still fits, since programs
-     * belong to a competency.
+     * Copy the development model onto every other card; each keeps its own
+     * program when it still fits, since programs belong to a competency.
      */
     function applyToOthers(row: FormRow) {
         const source = draft(row)
@@ -201,15 +201,12 @@ export function useAssessmentPlans(ctx: Context) {
             const plan = draft(other)
             if (plan.mode === 'remove') continue
             setModel(other, source.development_model_id)
-            plan.target = source.target
-            plan.uom = source.uom
-            plan.time_frame_start = source.time_frame_start
-            plan.time_frame_end = source.time_frame_end
-            if (!plan.mode) plan.mode = 'without'
+            if (!plan.mode) plan.mode = 'with'
         }
         appliedFrom.value = row.competencyId
     }
 
+    /** The card whose model was last copied to the others, for its "done" tick. */
     const appliedFrom = ref<number | null>(null)
 
     // --- Completeness ---------------------------------------------------------
@@ -218,7 +215,8 @@ export function useAssessmentPlans(ctx: Context) {
         const plan = draft(row)
         if (plan.mode === 'remove') return true
         if (!plan.mode || (plan.mode === 'with' && !plan.key_behavior_ids.length)) return false
-        return planDetailsComplete(plan)
+        // The employee sets the target and time frame on their IDP.
+        return planDetailsComplete(plan, { targets: false })
     }
 
     /** How many plans the card stands for. */
@@ -235,36 +233,6 @@ export function useAssessmentPlans(ctx: Context) {
     )
     const replanTotal = computed(() => cards.value.filter((r) => draft(r).replan).length)
 
-    // --- One card open at a time ----------------------------------------------
-
-    const openCard = ref<number | null>(null)
-
-    /** The next card still missing something, starting after `after` and wrapping round. */
-    function firstIncomplete(after?: number): number | null {
-        const list = cards.value
-        const start = after === undefined ? 0 : list.findIndex((r) => r.competencyId === after) + 1
-        return [...list.slice(start), ...list.slice(0, start)].find((r) => !planComplete(r))?.competencyId ?? null
-    }
-
-    // A card appearing (a row turned into an Area of Development) opens the
-    // first incomplete one when nothing valid is open.
-    watch(
-        () => cards.value.map((r) => r.competencyId).join(','),
-        () => {
-            if (!cards.value.some((r) => r.competencyId === openCard.value)) openCard.value = firstIncomplete()
-        },
-    )
-    watch(openCard, () => (appliedFrom.value = null))
-
-    function toggleCard(row: FormRow) {
-        openCard.value = openCard.value === row.competencyId ? null : row.competencyId
-    }
-
-    /** Close this card and move on to the next one still missing something. */
-    function finishCard(row: FormRow) {
-        openCard.value = firstIncomplete(row.competencyId)
-    }
-
     // --- Errors + payload -----------------------------------------------------
 
     function rowIndex(row: FormRow): number {
@@ -276,21 +244,12 @@ export function useAssessmentPlans(ctx: Context) {
         return (form.errors as Record<string, string>)[`scores.${rowIndex(row)}.plan.${field}`]
     }
 
-    // A refused save opens the first card the server complained about, since a
-    // collapsed card would hide its errors.
-    watch(
-        () => form.errors,
-        (errors) => {
-            const keys = Object.keys(errors)
-            const failed = cards.value.find((r) => keys.some((k) => k.startsWith(`scores.${rowIndex(r)}.plan.`)))
-            if (failed) openCard.value = failed.competencyId
-        },
-    )
-
     /** The `plan` a row posts, or nothing when it has no card. */
     function payloadFor(row: FormRow, drafts: Record<string, PlanDraft>): { plan?: PlanDraft } {
         const plan = drafts[String(row.competencyId)]
-        return isCard(row) && plan ? { plan: planDetailsPayload(plan) } : {}
+        if (!isCard(row) || !plan) return {}
+        // The targets are the employee's: send none.
+        return { plan: { ...plan, target: '', uom: '', time_frame_start: '', time_frame_end: '' } }
     }
 
     return {
@@ -311,7 +270,6 @@ export function useAssessmentPlans(ctx: Context) {
         toggleAllBehaviors,
         modelOptions,
         programOptions,
-        unitOptions,
         setModel,
         applyToOthers,
         appliedFrom,
@@ -320,10 +278,6 @@ export function useAssessmentPlans(ctx: Context) {
         incomplete,
         newPlanTotal,
         replanTotal,
-        openCard,
-        firstIncomplete,
-        toggleCard,
-        finishCard,
         planError,
         payloadFor,
     }
