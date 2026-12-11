@@ -37,8 +37,6 @@ export interface ScoreView {
     target: LevelRef
     achieved: LevelRef
     met: boolean
-    /** Levels above (+) or below (-) the target. Absent on a matrix comparison. */
-    gap?: number
     /** The assessor's description — given when the score is off target. */
     description?: string | null
     /** False only when comparing against another grade's matrix and this competency was never scored. */

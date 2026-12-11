@@ -14,6 +14,14 @@ export function scoreStatus(achieved: number, target: number): ScoreStatus {
     return achieved === target ? 'meet' : 'development'
 }
 
+/** The status's label — the three locale keys both screens read. */
+export function scoreStatusLabel(
+    status: ScoreStatus,
+    t: { strength: string; meet: string; areaOfDevelopment: string },
+): string {
+    return status === 'strength' ? t.strength : status === 'meet' ? t.meet : t.areaOfDevelopment
+}
+
 /** Chip colours + icon per status, shared by the read-out and the scoring form. */
 export const SCORE_STATUS_STYLE: Record<ScoreStatus, { chip: string; icon: string }> = {
     strength: { chip: 'bg-emerald-100 text-emerald-700', icon: 'fa-solid fa-star' },

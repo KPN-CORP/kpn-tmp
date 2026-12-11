@@ -3,7 +3,7 @@
  * The competency-assessment input drawer: the assessment (date, proposed
  * grade, priority) and a score per competency of the proposed grade's Matrix
  * Grade. A score off its target (Strength / Area of Development) carries a
- * required description and shows its gap; an Area of Development also carries,
+ * required description; an Area of Development also carries,
  * right under it, the development plan that goes into the employee's IDP on
  * save. The verdict is mirrored live from the grade's own
  * cut-offs; the server computes the stored one (CompetencyAssessmentService).
@@ -25,7 +25,7 @@ import { useLocale } from '@/Composables/useLocale'
 import { seedForm, useUnsavedGuard } from '@/Composables/useUnsavedGuard'
 import { route } from '@/Config/route'
 import type { AssessmentPlanOptions } from '@/types/idp'
-import { SCORE_STATUS_STYLE, scoreStatus, type ScoreStatus } from '@/Components/Domain/Competency/scoreStatus'
+import { SCORE_STATUS_STYLE, scoreStatus, type ScoreStatus, scoreStatusLabel } from '@/Components/Domain/Competency/scoreStatus'
 import type {
     Assessment,
     AssessmentMatrix,
@@ -143,20 +143,7 @@ function rowStatus(row: FormRow): ScoreStatus | null {
 
 function rowStatusLabel(row: FormRow): string {
     const status = rowStatus(row)
-    if (status === null) return t.value.competency.plan.notScored
-    return status === 'strength' ? t.value.competency.strength
-        : status === 'meet' ? t.value.competency.meet
-        : t.value.competency.areaOfDevelopment
-}
-
-/** Levels above (+) or below (-) the target, or null while not scored. */
-function rowGap(row: FormRow): number | null {
-    const seq = achievedSequence(row)
-    return seq === null ? null : seq - row.targetSequence
-}
-
-function gapText(gap: number): string {
-    return gap > 0 ? `+${gap}` : gap < 0 ? `−${-gap}` : '0'
+    return status === null ? t.value.competency.plan.notScored : scoreStatusLabel(status, t.value.competency)
 }
 
 /** Strength and Area of Development need a description; a Meet does not. */
@@ -200,10 +187,18 @@ function targetLabel(row: FormRow): string {
 
 // --- Development plans -----------------------------------------------------------
 
-// Plans this year's assessment already created for the competency.
+// This year's scored assessment, and the plans it created per competency —
+// looked up once, since every row's card reads them several times per render.
+const yearAssessment = computed(() => props.assessments.find((a) => a.period === formYear.value && !a.legacy) ?? null)
+
+const plansByCompetency = computed(
+    () => new Map((yearAssessment.value?.scores ?? []).map((s) => [s.competency_id, s.plans ?? []])),
+)
+
+const NO_PLANS: StoredPlan[] = []
+
 function existingPlans(row: FormRow): StoredPlan[] {
-    const existing = props.assessments.find((a) => a.period === formYear.value && !a.legacy)
-    return existing?.scores.find((s) => s.competency_id === row.competencyId)?.plans ?? []
+    return plansByCompetency.value.get(row.competencyId) ?? NO_PLANS
 }
 
 // Plans follow the matrix: saving against a grade that no longer lists a
@@ -211,9 +206,8 @@ function existingPlans(row: FormRow): StoredPlan[] {
 // when one of them has its result submitted).
 const droppedByGrade = computed(() => {
     if (!formMatrix.value) return null
-    const existing = props.assessments.find((a) => a.period === formYear.value && !a.legacy)
     const inMatrix = new Set(formMatrix.value.targets.map((t) => t.competency_id))
-    const dropped = (existing?.scores ?? []).filter((s) => !inMatrix.has(s.competency_id) && (s.planned ?? 0) > 0)
+    const dropped = (yearAssessment.value?.scores ?? []).filter((s) => !inMatrix.has(s.competency_id) && (s.planned ?? 0) > 0)
     if (!dropped.length) return null
     return {
         count: dropped.reduce((n, s) => n + (s.planned ?? 0), 0),
@@ -231,12 +225,7 @@ const plans = useAssessmentPlans({
     today,
 })
 
-const { cards, canReplan, startReplan, plannedCount, incomplete, newPlanTotal, replanTotal } = plans
-
-/** The row has a plan block under it: a new plan, or plans being re-planned. */
-function isCard(row: FormRow): boolean {
-    return cards.value.some((c) => c.competencyId === row.competencyId)
-}
+const { cards, hasCard, canReplan, startReplan, plannedCount, incomplete, newPlanTotal, replanTotal } = plans
 
 // --- Errors, open / close, submit ------------------------------------------------
 
@@ -265,6 +254,7 @@ function open(current: Assessment | null) {
         achieved: Object.fromEntries((existing?.scores ?? []).map((s) => [String(s.competency_id), s.achieved.id ?? 0])),
         descriptions: Object.fromEntries((existing?.scores ?? []).map((s) => [String(s.competency_id), s.description ?? ''])),
     })
+    plans.appliedFrom.value = null
     nextTick(() => (loading.value = false))
 
     show.value = true
@@ -442,17 +432,6 @@ defineExpose({ open })
                                     {{ rowStatusLabel(row) }}
                                 </span>
 
-                                <!-- Gap: levels above (+) or below (-) the target -->
-                                <span
-                                    class="inline-flex w-12 shrink-0 justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
-                                    :class="rowGap(row) === null ? 'text-slate-300'
-                                        : rowGap(row)! > 0 ? 'bg-emerald-50 text-emerald-700'
-                                        : rowGap(row)! < 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-500'"
-                                    :title="t.competency.gap"
-                                >
-                                    {{ rowGap(row) === null ? '—' : gapText(rowGap(row)!) }}
-                                </span>
-
                                 <p v-if="rowError(index)" class="w-full text-xs text-red-600">{{ rowError(index) }}</p>
 
                                 <!-- Off target: the assessor describes it -->
@@ -473,7 +452,7 @@ defineExpose({ open })
                                 </div>
 
                                 <!-- Area of Development: its plan, saved with the assessment -->
-                                <div v-if="planOptions && isCard(row)" class="w-full">
+                                <div v-if="planOptions && hasCard(row)" class="w-full">
                                     <p
                                         v-if="!planOptions.package"
                                         class="rounded-md border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-700"

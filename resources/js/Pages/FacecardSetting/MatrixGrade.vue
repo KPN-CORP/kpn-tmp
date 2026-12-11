@@ -61,6 +61,8 @@ interface CompetencyOption extends Master {
 interface LevelOption extends Master {
     competency_id: number
     sequence: number
+    /** A target rung must have key behaviors (MatrixGradeRules::targetErrors). */
+    has_key_behaviors: boolean
     description_en: string | null
     description_id: string | null
 }
@@ -258,12 +260,16 @@ const businessUnitOptions = computed<Option[]>(() => {
     ]
 })
 
+// Every position across the units — flattened and sorted once, not per keystroke.
+const allPositions = computed(() =>
+    [...new Set(Object.values(props.positionsByBusinessUnit).flat())].sort((a, b) => a.localeCompare(b)),
+)
+
 // The positions held in the chosen unit; every position when none is chosen.
 const positionList = computed<string[]>(() => {
-    const byUnit = props.positionsByBusinessUnit
     const list = form.business_unit
-        ? [...(byUnit[form.business_unit] ?? [])]
-        : [...new Set(Object.values(byUnit).flat())].sort((a, b) => a.localeCompare(b))
+        ? [...(props.positionsByBusinessUnit[form.business_unit] ?? [])]
+        : [...allPositions.value]
     // What the row stores stays on offer, matching the server's exemption.
     if (form.position && !list.includes(form.position)) list.unshift(form.position)
     return list
@@ -365,7 +371,7 @@ function copyFrom(id: string) {
         })
         .map((target) => {
             const level = levelById.value.get(target.target_proficiency_level_id)
-            const usable = target.target_proficiency_level_id === 0 || level?.is_active !== false
+            const usable = target.target_proficiency_level_id === 0 || (level?.is_active !== false && !!level?.has_key_behaviors)
             return makeRow(target.competency_id, usable ? target.target_proficiency_level_id : '')
         })
 
@@ -422,25 +428,33 @@ interface LevelButton {
     sequence: number
     // Shown on hover.
     title: string
+    // A rung with no key behaviors can't be a target: an employee below it
+    // could not be given a development plan.
+    disabled: boolean
 }
 
 /**
  * The target buttons — the same 0 / 1 / 2 … row the competency assessment
  * scores with. Level 0 always leads: it needs no rung on the competency's
  * ladder. A rung switched off is offered only when this grade already stores
- * it (the server's exemption).
+ * it (the server's exemption). A rung with no key behaviors stays visible but
+ * can't be picked, with the reason on hover.
  */
 function levelButtons(row: FormRow): LevelButton[] {
     return [
-        { value: LEVEL_ZERO, sequence: 0, title: t.value.facecardSetting.levelZeroHint },
+        { value: LEVEL_ZERO, sequence: 0, title: t.value.facecardSetting.levelZeroHint, disabled: false },
         ...props.proficiencyLevels
             .filter((l) => String(l.competency_id) === row.competency_id)
             .filter((l) => l.is_active !== false || storedLevelIds.value.has(l.id) || String(l.id) === row.target_proficiency_level_id)
-            .map((l) => ({
-                value: String(l.id),
-                sequence: l.sequence,
-                title: `${l.code ? `${l.code} · ` : ''}${masterName(l)}`,
-            })),
+            .map((l) => {
+                const name = `${l.code ? `${l.code} · ` : ''}${masterName(l)}`
+                return {
+                    value: String(l.id),
+                    sequence: l.sequence,
+                    title: l.has_key_behaviors ? name : `${name} — ${t.value.facecardSetting.levelNoKeyBehaviors}`,
+                    disabled: !l.has_key_behaviors,
+                }
+            }),
     ]
 }
 
@@ -957,11 +971,12 @@ function askDelete(m: MatrixGradeRow) {
                                             type="button"
                                             role="radio"
                                             :aria-checked="view.row.target_proficiency_level_id === level.value"
-                                            class="h-8 min-w-9 border-l border-border px-2 text-sm font-semibold transition first:border-l-0"
+                                            class="h-8 min-w-9 border-l border-border px-2 text-sm font-semibold transition first:border-l-0 disabled:cursor-not-allowed"
                                             :class="view.row.target_proficiency_level_id === level.value
-                                                ? 'bg-primary text-white'
-                                                : 'text-slate-500 hover:bg-slate-100'"
+                                                ? (level.disabled ? 'bg-red-100 text-red-700' : 'bg-primary text-white')
+                                                : level.disabled ? 'text-slate-300 line-through' : 'text-slate-500 hover:bg-slate-100'"
                                             :title="level.title"
+                                            :disabled="level.disabled"
                                             @click="view.row.target_proficiency_level_id = level.value"
                                         >
                                             {{ level.sequence }}

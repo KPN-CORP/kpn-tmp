@@ -89,8 +89,20 @@ const programOptions = computed(() =>
         props.plan?.stage.assessment_competency_id,
         Number(form.development_model_id) || null,
         locale.value,
-        form.development_program,
+        props.plan?.development_program ?? '',
     ),
+)
+
+// A program filed under another model no longer fits once the model changes
+// (the stored one stays, as above). Seeding sets both fields in one go and
+// keeps the stored program on offer, so opening the drawer never trips this.
+watch(
+    () => form.development_model_id,
+    () => {
+        if (form.development_program && !programOptions.value.some((p) => p.value === form.development_program)) {
+            form.development_program = ''
+        }
+    },
 )
 
 const unitOptions = computed(() => uomSelectOptions(props.units, locale.value, form.uom))

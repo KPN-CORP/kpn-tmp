@@ -61,7 +61,8 @@ class LadderLookup
             return;
         }
 
-        $all = Competency::with('proficiencyLevels')->get();
+        // withExists: MatrixGradeRules::targetErrors() asks each rung whether it has key behaviors.
+        $all = Competency::with(['proficiencyLevels' => fn ($q) => $q->withExists('keyBehaviors')])->get();
 
         $this->byCode = $all->filter(fn (Competency $c) => (string) $c->code !== '')
             ->keyBy(fn (Competency $c) => mb_strtolower($c->code));

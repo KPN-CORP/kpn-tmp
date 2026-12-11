@@ -45,9 +45,9 @@ export function programSelectOptions(
 }
 
 /**
- * Every required field filled, and the time frame the right way round. A plan
- * without key behavior leaves the targets to the employee (`targets: false`);
- * the employee in turn never sets the program (`program: false`).
+ * Every required field filled, and the time frame the right way round. The
+ * assessor leaves the targets to the employee (`targets: false`); the employee
+ * in turn never sets the program (`program: false`).
  */
 export function planDetailsComplete(
     plan: PlanDetails,

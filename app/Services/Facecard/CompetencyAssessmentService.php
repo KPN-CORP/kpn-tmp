@@ -2,12 +2,14 @@
 
 namespace App\Services\Facecard;
 
+use App\Models\BusinessUnit;
 use App\Models\CompetencyAssessment;
 use App\Models\CompetencyAssessmentScore;
 use App\Models\CompetencyProficiencyLevel;
 use App\Models\Employee;
 use App\Models\IndividualDevelopmentPlan;
 use App\Models\MatrixGrade;
+use App\Services\CorporateScopeService;
 use App\Services\Idp\IdpStageService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
@@ -35,7 +37,19 @@ use Illuminate\Support\Facades\DB;
  */
 class CompetencyAssessmentService
 {
-    public function __construct(private readonly IdpStageService $stage) {}
+    public function __construct(
+        private readonly IdpStageService $stage,
+        private readonly CorporateScopeService $corporate,
+    ) {}
+
+    /**
+     * gaps() memo: the request's checks, the plan rules and the save all ask
+     * the same question about the same scores. Safe because the service is
+     * bound per request (AppServiceProvider).
+     *
+     * @var array<string, array<int, int>>
+     */
+    private array $gaps = [];
 
     /** What {@see present()} needs loaded. */
     public const WITH = [
@@ -73,7 +87,23 @@ class CompetencyAssessmentService
             return [null, null];
         }
 
-        return [$employee?->group_company, $employee?->designation_name];
+        return $this->scope($employee?->group_company, $employee?->designation_name);
+    }
+
+    /**
+     * An employee's raw corporate unit + position as matrixFor() matches them.
+     * The unit is folded onto the master name ("KPN Plantations" ->
+     * "Plantations"), since that is what the Matrix Grade screen stores.
+     *
+     * @return array{0: string|null, 1: string|null}
+     */
+    public function scope(?string $groupCompany, ?string $position): array
+    {
+        $unit = filled($groupCompany)
+            ? (BusinessUnit::resolveName($groupCompany, $this->corporate->businessUnits()) ?? $groupCompany)
+            : null;
+
+        return [$unit, filled($position) ? $position : null];
     }
 
     /**
@@ -135,6 +165,37 @@ class CompetencyAssessmentService
     }
 
     /**
+     * How far each scored matrix competency sits from its target, in rungs:
+     * positive = Strength, 0 = Meet, negative = Area of Development. The one
+     * place "achieved vs target" is worked out for a submission.
+     *
+     * @param  array<int, int>  $scores  competency id => level id (0 = level 0)
+     * @return array<int, int> competency id => achieved sequence - target sequence
+     */
+    public function gaps(MatrixGrade $matrix, array $scores): array
+    {
+        $key = spl_object_id($matrix).'|'.json_encode($scores);
+
+        return $this->gaps[$key] ??= (function () use ($matrix, $scores) {
+            $matrix->loadMissing('competencies.targetProficiencyLevel');
+            $reached = CompetencyProficiencyLevel::whereIn('id', array_filter($scores))->pluck('sequence', 'id');
+            $gaps = [];
+
+            foreach ($matrix->competencies as $target) {
+                $levelId = $scores[$target->competency_id] ?? null;
+                if ($levelId === null) {
+                    continue;
+                }
+
+                $achieved = $levelId === 0 ? 0 : (int) ($reached[$levelId] ?? 0);
+                $gaps[$target->competency_id] = $achieved - (int) ($target->targetProficiencyLevel?->sequence ?? 0);
+            }
+
+            return $gaps;
+        })();
+    }
+
+    /**
      * Why a score's description is missing, keyed by competency id: every
      * competency reached above or below its target (Strength / Area of
      * Development) needs one. A Meet needs none.
@@ -145,20 +206,11 @@ class CompetencyAssessmentService
      */
     public function descriptionErrors(MatrixGrade $matrix, array $scores, array $descriptions): array
     {
-        $matrix->loadMissing('competencies.targetProficiencyLevel');
-        $reached = CompetencyProficiencyLevel::whereIn('id', array_filter($scores))->pluck('sequence', 'id');
         $errors = [];
 
-        foreach ($matrix->competencies as $target) {
-            $levelId = $scores[$target->competency_id] ?? null;
-            if ($levelId === null) {
-                continue;
-            }
-
-            $achieved = $levelId === 0 ? 0 : (int) ($reached[$levelId] ?? 0);
-            if ($achieved !== (int) ($target->targetProficiencyLevel?->sequence ?? 0)
-                && trim((string) ($descriptions[$target->competency_id] ?? '')) === '') {
-                $errors[$target->competency_id] = 'Describe this competency — it is above or below its target.';
+        foreach ($this->gaps($matrix, $scores) as $competencyId => $gap) {
+            if ($gap !== 0 && trim((string) ($descriptions[$competencyId] ?? '')) === '') {
+                $errors[$competencyId] = 'Describe this competency — it is above or below its target.';
             }
         }
 
@@ -175,7 +227,8 @@ class CompetencyAssessmentService
      *
      * @param  array<int, int>  $scores  competency id => level id (0 = level 0)
      * @param  array<int, string|null>|null  $descriptions  competency id => the
-     *                                                      assessor's description; null keeps the stored ones (the import)
+     *                                                      assessor's description; null keeps the stored ones (the import).
+     *                                                      A Meet never keeps one.
      */
     public function save(
         string $employeeId,
@@ -205,6 +258,7 @@ class CompetencyAssessmentService
             );
 
             $descriptions ??= $assessment->scores()->pluck('description', 'competency_id')->all();
+            $gaps = $this->gaps($matrix, $scores);
 
             // Nothing points at a score row, so the set is simply replaced.
             $assessment->scores()->delete();
@@ -214,7 +268,9 @@ class CompetencyAssessmentService
                     'competency_id' => $target->competency_id,
                     'target_proficiency_level_id' => $target->target_proficiency_level_id,
                     'achieved_proficiency_level_id' => ($scores[$target->competency_id] ?? 0) ?: null,
-                    'description' => filled($descriptions[$target->competency_id] ?? null)
+                    // Only a Strength or an Area of Development is described.
+                    'description' => ($gaps[$target->competency_id] ?? 0) !== 0
+                        && filled($descriptions[$target->competency_id] ?? null)
                         ? trim((string) $descriptions[$target->competency_id])
                         : null,
                 ]);

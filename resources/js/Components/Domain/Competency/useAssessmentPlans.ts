@@ -51,10 +51,21 @@ export function useAssessmentPlans(ctx: Context) {
     const { locale } = useLocale()
     const { form, rows, rowMet, existingPlans } = ctx
 
+    /**
+     * The row's draft, for handlers and v-model: created on first use. The
+     * drawer seeds one per matrix competency, so this only writes for a
+     * competency that arrived after the seed.
+     */
     function draft(row: FormRow): PlanDraft {
         const key = String(row.competencyId)
         if (!form.plans[key]) form.plans[key] = blankPlan(ctx.today())
         return form.plans[key]
+    }
+
+    /** The row's draft for reading — never writes, so it is safe inside computeds. */
+    const EMPTY = Object.freeze(blankPlan(''))
+    function peek(row: FormRow): Readonly<PlanDraft> {
+        return form.plans[String(row.competencyId)] ?? EMPTY
     }
 
     // --- Which competencies get a card ---------------------------------------
@@ -70,13 +81,19 @@ export function useAssessmentPlans(ctx: Context) {
 
     /** A card in the plans step: a new plan, or plans being re-planned. */
     function isCard(row: FormRow): boolean {
-        return needsPlan(row) || draft(row).replan
+        return needsPlan(row) || peek(row).replan
     }
 
     const cards = computed(() => rows.value.filter(isCard))
+    const cardIds = computed(() => new Set(cards.value.map((r) => r.competencyId)))
+
+    /** Whether the row shows a plan block — a Set lookup, for the template. */
+    function hasCard(row: FormRow): boolean {
+        return cardIds.value.has(row.competencyId)
+    }
 
     /** Competencies already planned and not being edited. */
-    const alreadyPlanned = computed(() => rows.value.filter((r) => plannedCount(r) > 0 && !draft(r).replan))
+    const alreadyPlanned = computed(() => rows.value.filter((r) => plannedCount(r) > 0 && !peek(r).replan))
 
     const canReplan = computed(() => ctx.canEdit() && !!ctx.options()?.package)
 
@@ -112,7 +129,7 @@ export function useAssessmentPlans(ctx: Context) {
     }
 
     function lockedCount(row: FormRow): number {
-        return draft(row).replan ? existingPlans(row).filter((p) => p.locked).length : 0
+        return peek(row).replan ? existingPlans(row).filter((p) => p.locked).length : 0
     }
 
     // --- How it is planned ----------------------------------------------------
@@ -125,7 +142,7 @@ export function useAssessmentPlans(ctx: Context) {
     /** The target level's key behaviors, plus any an existing plan develops that it no longer lists. */
     function behaviorOptions(row: FormRow): KeyBehavior[] {
         const offered = targetBehaviors(row)
-        if (!draft(row).replan) return offered
+        if (!peek(row).replan) return offered
         const extra = existingPlans(row)
             .filter((p) => p.key_behavior_id !== null && !offered.some((b) => b.id === p.key_behavior_id))
             .map((p) => ({ id: p.key_behavior_id as number, name_en: p.key_behavior ?? '', name_id: null }))
@@ -138,7 +155,7 @@ export function useAssessmentPlans(ctx: Context) {
      * competency is met, removing the plans.
      */
     function modeOptions(row: FormRow): PlanMode[] {
-        if (!draft(row).replan) return ['with']
+        if (!peek(row).replan) return ['with']
         const modes: PlanMode[] = ['with']
         if (existingPlans(row).some((p) => p.key_behavior_id === null)) modes.unshift('without')
         if (rowMet(row) !== false) modes.push('remove')
@@ -148,7 +165,7 @@ export function useAssessmentPlans(ctx: Context) {
     function modeDisabled(row: FormRow, mode: PlanMode): boolean {
         if (mode === 'with' && !behaviorOptions(row).length) return true
         // A plan with its result submitted cannot be dropped by switching modes.
-        return lockedCount(row) > 0 && draft(row).mode !== mode
+        return lockedCount(row) > 0 && peek(row).mode !== mode
     }
 
     function setMode(row: FormRow, mode: PlanMode) {
@@ -174,8 +191,15 @@ export function useAssessmentPlans(ctx: Context) {
 
     const modelOptions = computed(() => modelSelectOptions(ctx.options(), locale.value))
 
+    /**
+     * The competency's programs under the chosen model. When re-planning, the
+     * program the plans store stays on offer (the server exempts it), so an
+     * unrelated edit never blanks it.
+     */
     function programOptions(row: FormRow) {
-        return programSelectOptions(ctx.options(), row.competencyId, draft(row).development_model_id, locale.value)
+        const plan = peek(row)
+        const stored = plan.replan ? (existingPlans(row).find((p) => !p.locked) ?? existingPlans(row)[0])?.development_program : ''
+        return programSelectOptions(ctx.options(), row.competencyId, plan.development_model_id, locale.value, stored ?? '')
     }
 
     function setModel(row: FormRow, value: unknown) {
@@ -201,7 +225,6 @@ export function useAssessmentPlans(ctx: Context) {
             const plan = draft(other)
             if (plan.mode === 'remove') continue
             setModel(other, source.development_model_id)
-            if (!plan.mode) plan.mode = 'with'
         }
         appliedFrom.value = row.competencyId
     }
@@ -212,7 +235,7 @@ export function useAssessmentPlans(ctx: Context) {
     // --- Completeness ---------------------------------------------------------
 
     function planComplete(row: FormRow): boolean {
-        const plan = draft(row)
+        const plan = peek(row)
         if (plan.mode === 'remove') return true
         if (!plan.mode || (plan.mode === 'with' && !plan.key_behavior_ids.length)) return false
         // The employee sets the target and time frame on their IDP.
@@ -221,7 +244,7 @@ export function useAssessmentPlans(ctx: Context) {
 
     /** How many plans the card stands for. */
     function planCount(row: FormRow): number {
-        const plan = draft(row)
+        const plan = peek(row)
         if (plan.mode === 'remove') return 0
         return plan.mode === 'with' ? plan.key_behavior_ids.length : 1
     }
@@ -229,9 +252,9 @@ export function useAssessmentPlans(ctx: Context) {
     const incomplete = computed(() => cards.value.filter((r) => !planComplete(r)).length)
     /** Plans the save adds (re-planned cards replace plans rather than add them). */
     const newPlanTotal = computed(() =>
-        cards.value.filter((r) => !draft(r).replan && planComplete(r)).reduce((n, r) => n + planCount(r), 0),
+        cards.value.filter((r) => !peek(r).replan && planComplete(r)).reduce((n, r) => n + planCount(r), 0),
     )
-    const replanTotal = computed(() => cards.value.filter((r) => draft(r).replan).length)
+    const replanTotal = computed(() => cards.value.filter((r) => peek(r).replan).length)
 
     // --- Errors + payload -----------------------------------------------------
 
@@ -256,6 +279,7 @@ export function useAssessmentPlans(ctx: Context) {
         draft,
         plannedCount,
         cards,
+        hasCard,
         alreadyPlanned,
         canReplan,
         startReplan,

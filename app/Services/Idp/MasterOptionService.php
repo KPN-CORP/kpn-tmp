@@ -104,9 +104,13 @@ class MasterOptionService
         return CompetencyProficiencyLevel::orderBy('competency_id')
             ->orderBy('sequence')
             ->orderBy('id')
+            ->withExists('keyBehaviors')
             ->get()
             ->map(fn (CompetencyProficiencyLevel $level) => $this->option($level) + [
                 'competency_id' => $level->competency_id,
+                // Matrix Grade refuses a target rung with none
+                // (MatrixGradeRules::targetErrors), so its picker greys them out.
+                'has_key_behaviors' => (bool) $level->key_behaviors_exists,
                 'sequence' => $level->sequence,
                 // The rung's short identifier, unique within its competency.
                 // Null on the rows that predate the column. Every list that

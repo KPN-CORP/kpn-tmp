@@ -606,7 +606,7 @@ const assessmentPlanOpen = ref(false)
 /** Who is editing: the assessor (model + program) or the employee (target + time frame). */
 const assessmentPlanMode = ref<'assessor' | 'employee'>('assessor')
 
-/** The employee fills in the target and time frame of a plan made without key behavior. */
+/** The employee fills in the target and time frame of an assessment plan. */
 function openFillDetails(plan: Plan) {
     assessmentPlan.value = plan
     assessmentPlanMode.value = 'employee'

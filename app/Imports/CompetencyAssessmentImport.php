@@ -167,7 +167,8 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
 
     /**
      * @param  array<string, mixed>  $group
-     * @param  array<string, true>|null  $known  null when kpncorp can't be read
+     * @param  array<string, array{0: string|null, 1: string|null}>|null  $known  employee id => business
+     *                                                                            unit + position; null when kpncorp can't be read
      */
     private function writeGroup(array $group, ?array $known): void
     {
@@ -197,7 +198,8 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
         }
 
         $scores = array_map(fn (array $s) => $s['level'], $group['scores']);
-        [$businessUnit, $position] = $this->assessments->scopeOf($employeeId);
+        // kpncorp unreadable: only grade-wide matrices apply, as in scopeOf().
+        [$businessUnit, $position] = $known[$employeeId] ?? [null, null];
         $matrix = $this->assessments->matrixFor($period, $group['proposed_grade'], $businessUnit, $position);
         $errors = $this->assessments->check($employeeId, $period, $group['proposed_grade'], $matrix, $scores);
 
@@ -218,17 +220,21 @@ class CompetencyAssessmentImport implements ReportsImportOutcome, ToCollection, 
     }
 
     /**
-     * The employee ids that exist, in one query; null when kpncorp can't be
-     * read, in which case the ids are taken as given.
+     * The employees that exist, each with the business unit + position its
+     * matrix is picked by — one query for the whole file. Null when kpncorp
+     * can't be read, in which case the ids are taken as given.
      *
      * @param  list<string>  $ids
-     * @return array<string, true>|null
+     * @return array<string, array{0: string|null, 1: string|null}>|null
      */
     private function knownEmployees(array $ids): ?array
     {
         try {
-            return Employee::whereIn('employee_id', $ids)->pluck('employee_id')
-                ->mapWithKeys(fn ($id) => [(string) $id => true])->all();
+            return Employee::whereIn('employee_id', $ids)
+                ->get(['employee_id', 'group_company', 'designation_name'])
+                ->mapWithKeys(fn (Employee $e) => [
+                    (string) $e->employee_id => $this->assessments->scope($e->group_company, $e->designation_name),
+                ])->all();
         } catch (\Throwable) {
             return null;
         }

@@ -24,7 +24,7 @@ import { bands, bandText, VERDICT_TONE, verdictFor } from '@/Components/Domain/v
 import { useLocale } from '@/Composables/useLocale'
 import { formatDate } from '@/Composables/useDate'
 import type { AssessmentPlanOptions } from '@/types/idp'
-import { SCORE_STATUS_STYLE, scoreStatus, type ScoreStatus } from '@/Components/Domain/Competency/scoreStatus'
+import { SCORE_STATUS_STYLE, scoreStatus, type ScoreStatus, scoreStatusLabel } from '@/Components/Domain/Competency/scoreStatus'
 import type { Assessment, AssessmentMatrix, ScoreView } from '@/Components/Domain/Competency/types'
 
 export type { Assessment, AssessmentMatrix } from '@/Components/Domain/Competency/types'
@@ -127,31 +127,18 @@ const comparedMatrix = computed(() =>
         : null,
 )
 
-/** The assessor's descriptions, by competency — read whichever matrix the table compares against. */
+/**
+ * The assessor's descriptions, by competency. Hidden while comparing against
+ * another grade: they were written against the assessed targets, so beside
+ * another grade's status they would describe the wrong gap.
+ */
 const descriptionById = computed(
-    () => new Map((current.value?.scores ?? []).map((s) => [s.competency_id, s.description ?? ''])),
+    () => new Map(comparedMatrix.value ? [] : (current.value?.scores ?? []).map((s) => [s.competency_id, s.description ?? ''])),
 )
-
-/** "+1" / "−1" / "0": levels above or below the target. */
-function gapText(s: ScoreView): string {
-    const gap = (s.achieved.sequence ?? 0) - (s.target.sequence ?? 0)
-    return gap > 0 ? `+${gap}` : gap < 0 ? `−${-gap}` : '0'
-}
-
-function gapTone(s: ScoreView): string {
-    const gap = (s.achieved.sequence ?? 0) - (s.target.sequence ?? 0)
-    return gap > 0 ? 'text-emerald-700' : gap < 0 ? 'text-amber-700' : 'text-slate-500'
-}
 
 /** Strength (above target), Meet (on it) or Area of Development (below). */
 function statusOf(s: ScoreView): ScoreStatus {
     return scoreStatus(s.achieved.sequence ?? 0, s.target.sequence ?? 0)
-}
-
-function statusLabel(status: ScoreStatus): string {
-    return status === 'strength' ? t.value.competency.strength
-        : status === 'meet' ? t.value.competency.meet
-        : t.value.competency.areaOfDevelopment
 }
 
 const scores = computed<ScoreView[]>(() => {
@@ -339,7 +326,6 @@ const radarMax = computed(() =>
                                     <th class="border border-border px-2 py-1.5 text-left">{{ t.competency.competency }}</th>
                                     <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.target }}</th>
                                     <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.actual }}</th>
-                                    <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.gap }}</th>
                                     <th class="border border-border px-2 py-1.5 text-center">{{ t.competency.status }}</th>
                                 </tr>
                             </thead>
@@ -361,12 +347,6 @@ const radarMax = computed(() =>
                                     <td class="border border-border px-2 py-1.5 text-center text-slate-600" :title="s.achieved.name_en ?? ''">
                                         {{ s.assessed === false ? '—' : levelLabel(s.achieved) }}
                                     </td>
-                                    <td
-                                        class="border border-border px-2 py-1.5 text-center font-mono font-semibold tabular-nums"
-                                        :class="s.assessed === false ? 'text-slate-300' : gapTone(s)"
-                                    >
-                                        {{ s.assessed === false ? '—' : gapText(s) }}
-                                    </td>
                                     <td class="border border-border px-2 py-1.5 text-center">
                                         <span
                                             v-if="s.assessed === false"
@@ -381,7 +361,7 @@ const radarMax = computed(() =>
                                             :class="SCORE_STATUS_STYLE[statusOf(s)].chip"
                                         >
                                             <i :class="SCORE_STATUS_STYLE[statusOf(s)].icon" />
-                                            {{ statusLabel(statusOf(s)) }}
+                                            {{ scoreStatusLabel(statusOf(s), t.competency) }}
                                         </span>
                                         <span
                                             v-if="s.planned"

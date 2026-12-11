@@ -13,10 +13,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Edit / remove an IDP plan a competency assessment created, from the IDP
- * page. Only for holders of {@see AssessmentPlanService::PERMISSION} who can
- * see the employee. The plan stays approved — the assessor set it, not the
- * employee — and its competency and key behavior stay fixed.
+ * The IDP page's writes on a plan a competency assessment created. Editing and
+ * removing are for holders of {@see AssessmentPlanService::PERMISSION} who can
+ * see the employee; filling in the target is for whoever manages the
+ * employee's IDP. The plan stays approved throughout, and its competency and
+ * key behavior stay fixed.
  *
  * Both writes lock the plan row first and decide on what is there after the
  * lock, the way every other plan write does, so a result submitted at the
@@ -44,14 +45,14 @@ class AssessmentPlanController extends Controller
     }
 
     /**
-     * The employee fills in the target, unit and time frame of a plan the
-     * assessment made without key behavior. Authorized by the request. The
-     * plan stays approved: these are the employee's own numbers.
+     * The employee fills in the target, unit and time frame of an assessment
+     * plan. Authorized by the request. The plan stays approved: these are the
+     * employee's own numbers.
      */
     public function fillDetails(FillAssessmentPlanDetailsRequest $request, IndividualDevelopmentPlan $idp): RedirectResponse
     {
         $this->locked($idp, function (IndividualDevelopmentPlan $plan) use ($request) {
-            if ($problems = $this->rules->checkEmployeeDetails($plan, $request->validated())) {
+            if ($problems = $this->rules->checkEmployeeDetails($plan)) {
                 throw ValidationException::withMessages($problems);
             }
 

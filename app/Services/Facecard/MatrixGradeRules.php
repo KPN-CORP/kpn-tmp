@@ -21,6 +21,9 @@ use App\Services\CorporateScopeService;
  *    stores, and skipped when kpncorp can't be read;
  *  - the target is level 0 (no rung) or a rung of the chosen competency — no
  *    exemption there, since a rung's owner never changes;
+ *  - a rung target must have key behaviors — no exemption either: an
+ *    assessment falling short of it plans one IDP plan per key behavior, so a
+ *    rung with none would leave that assessment unsaveable;
  *  - an inactive competency or rung can't be newly picked, but what the cell
  *    already stores is exempt, so switching a master off never makes an
  *    unrelated edit impossible.
@@ -144,6 +147,8 @@ class MatrixGradeRules
 
         if ($level->competency_id !== $competency->id) {
             $errors['target_proficiency_level_id'] = "'{$level->name_en}' is not a proficiency level of '{$competency->name_en}'.";
+        } elseif (! ($level->key_behaviors_exists ?? $level->keyBehaviors()->exists())) {
+            $errors['target_proficiency_level_id'] = "'{$level->name_en}' of '{$competency->name_en}' has no key behaviors, so an employee below it could not be given a development plan. Add its key behaviors in Master Competency first.";
         } elseif (! $level->is_active && ! in_array($level->id, $storedLevelIds, true)) {
             $errors['target_proficiency_level_id'] = "'{$level->name_en}' is inactive.";
         }

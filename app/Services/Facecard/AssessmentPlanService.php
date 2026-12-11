@@ -27,12 +27,10 @@ use Illuminate\Validation\ValidationException;
  * Every check lives in {@see AssessmentPlanRules}.
  *
  * Every competency that comes out as an **Area of Development** (level reached
- * below the target) gets a development plan, set by the assessor in the
- * assessment drawer:
- *
- *  - **without key behavior** — one plan for the competency;
- *  - **with key behavior** — one plan per chosen key behavior of the
- *    competency's **target** level (what the employee has to reach).
+ * below the target) gets development plans, set by the assessor on that row of
+ * the assessment drawer: one plan per chosen key behavior of the competency's
+ * **target** level (what the employee has to reach). Plans made earlier without
+ * a key behavior survive, and can still be re-planned that way ({@see replan()}).
  *
  * The assessor sets the development model and program, once per competency and
  * shared by its plans. The employee fills in each plan's target, unit and time
@@ -219,16 +217,10 @@ class AssessmentPlanService
     public function unmet(MatrixGrade $matrix, array $scores): Collection
     {
         $matrix->loadMissing('competencies.competency.competencyType', 'competencies.targetProficiencyLevel');
-        $reached = CompetencyProficiencyLevel::whereIn('id', array_filter($scores))->pluck('sequence', 'id');
+        $gaps = $this->assessments->gaps($matrix, $scores);
 
         return $matrix->competencies
-            ->filter(function (MatrixGradeCompetency $target) use ($scores, $reached) {
-                $goal = $target->targetProficiencyLevel?->sequence ?? 0;
-                $levelId = $scores[$target->competency_id] ?? 0;
-                $achieved = $levelId ? (int) ($reached[$levelId] ?? 0) : 0;
-
-                return $achieved < $goal;
-            })
+            ->filter(fn (MatrixGradeCompetency $target) => ($gaps[$target->competency_id] ?? 0) < 0)
             ->keyBy('competency_id');
     }
 
@@ -334,11 +326,10 @@ class AssessmentPlanService
         foreach ($needed as $competencyId => ['competency' => $competency, 'target' => $target]) {
             $plan = $plans[$competencyId];
 
-            $behaviors = $plan['mode'] === 'with'
-                ? CompetencyKeyBehavior::where('competency_proficiency_level_id', $target->id)
-                    ->whereIn('id', array_map('intval', (array) $plan['key_behavior_ids']))
-                    ->orderBy('sequence')->orderBy('id')->get()
-                : collect([null]);
+            // A new plan is always with key behavior (AssessmentPlanRules::checkNew).
+            $behaviors = CompetencyKeyBehavior::where('competency_proficiency_level_id', $target->id)
+                ->whereIn('id', array_map('intval', (array) $plan['key_behavior_ids']))
+                ->orderBy('sequence')->orderBy('id')->get();
 
             foreach ($behaviors as $behavior) {
                 $this->createPlan($assessment, $competency, $behavior, $plan);

@@ -20,10 +20,10 @@ use Illuminate\Validation\Validator;
  * against the matrix live in {@see CompetencyAssessmentService::check()},
  * which the Import Center runs too.
  *
- * A competency that comes out as an Area of Development also carries a `plan`
- * — the IDP plan(s) the assessment creates for it, with or without key
- * behaviors — or, with the edit permission, re-plans the ones it already
- * created (`plan.replan`). Which competencies need a plan is decided here, from
+ * A competency off its target carries a `description`, and an Area of
+ * Development also carries a `plan` — the IDP plans the assessment creates for
+ * it, one per key behavior — or, with the edit permission, re-plans the ones it
+ * already created (`plan.replan`). Which competencies need a plan is decided here, from
  * the levels posted, not trusted from the form; the checks themselves are
  * {@see AssessmentPlanRules}.
  */
@@ -71,10 +71,7 @@ class StoreCompetencyAssessmentRequest extends FormRequest
             'scores.*.plan.key_behavior_ids.*' => ['integer'],
             'scores.*.plan.development_model_id' => ['nullable', 'integer'],
             'scores.*.plan.development_program' => ['nullable', 'string', 'max:1000'],
-            'scores.*.plan.target' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
-            'scores.*.plan.uom' => ['nullable', 'string', 'max:50'],
-            'scores.*.plan.time_frame_start' => ['nullable', 'date'],
-            'scores.*.plan.time_frame_end' => ['nullable', 'date'],
+            // Target, unit and time frame are the employee's, set on the IDP.
         ];
     }
 

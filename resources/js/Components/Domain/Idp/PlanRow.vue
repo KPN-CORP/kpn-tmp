@@ -294,8 +294,8 @@ const mark = computed<'decide' | 'revise' | 'plain'>(() => {
                     </button>
                 </div>
 
-                <!-- An assessment plan made without key behavior: the employee
-                     sets the target and time frame before filing a result -->
+                <!-- An assessment plan: the employee sets the target and time
+                     frame before filing a result -->
                 <div v-else-if="stage.needs_details" class="flex max-w-[16rem] flex-col items-start gap-1">
                     <p class="flex items-start gap-1 text-[11px] text-amber-700">
                         <i class="fa-solid fa-circle-exclamation mt-0.5" />

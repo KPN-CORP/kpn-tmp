@@ -120,7 +120,8 @@ class SaveMatrixGradeRequest extends FormRequest
 
             $rows = collect($this->input('competencies', []));
             $competencies = Competency::whereIn('id', $rows->pluck('competency_id'))->get()->keyBy('id');
-            $levels = CompetencyProficiencyLevel::whereIn('id', $rows->pluck('target_proficiency_level_id')->filter())->get()->keyBy('id');
+            $levels = CompetencyProficiencyLevel::whereIn('id', $rows->pluck('target_proficiency_level_id')->filter())
+                ->withExists('keyBehaviors')->get()->keyBy('id');
 
             foreach ($rows as $i => $row) {
                 $levelId = (int) $row['target_proficiency_level_id'];

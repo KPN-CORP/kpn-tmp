@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\CorporateScopeService;
 use App\Services\EmployeeScopeService;
+use App\Services\Facecard\CompetencyAssessmentService;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
         // Scoped, not singleton: it memoizes per-user answers, which must not
         // outlive the request (or queued job) that computed them.
         $this->app->scoped(EmployeeScopeService::class);
+
+        // Scoped so the request, the plan rules and the save share its gaps() memo.
+        $this->app->scoped(CompetencyAssessmentService::class);
     }
 
     /**

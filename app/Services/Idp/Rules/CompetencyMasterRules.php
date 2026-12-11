@@ -4,6 +4,8 @@ namespace App\Services\Idp\Rules;
 
 use App\Models\Competency;
 use App\Models\CompetencyKeyBehavior;
+use App\Models\MatrixGradeCompetency;
+use App\Services\Facecard\MatrixGradeRules;
 use App\Support\FailsValidation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -210,9 +212,37 @@ class CompetencyMasterRules
             ->filter()
             ->all();
 
-        if ($blocker = $this->removalBlocker($master, $kept, $keptBehaviors)) {
+        if ($blocker = $this->removalBlocker($master, $kept, $keptBehaviors) ?? $this->emptiedTargetBlocker($levels->all())) {
             $this->fail('proficiency_levels', $blocker);
         }
+    }
+
+    /**
+     * Why the posted ladder would leave a Matrix Grade target rung with no key
+     * behaviors, or null when it would not. An assessment falling short of
+     * that rung plans one IDP plan per key behavior, so with none it could not
+     * be saved ({@see MatrixGradeRules}). Shared with
+     * the Master Competency import.
+     *
+     * @param  list<array<string, mixed>>  $levels  the ladder as posted: each rung's `id` (stored rungs) and `key_behaviors`
+     */
+    public function emptiedTargetBlocker(array $levels): ?string
+    {
+        $emptied = collect($levels)
+            ->map(fn ($row) => (array) $row)
+            ->filter(fn (array $row) => ! empty($row['id']) && collect((array) ($row['key_behaviors'] ?? []))
+                ->every(fn ($behavior) => trim((string) (((array) $behavior)['name_en'] ?? '')) === ''))
+            ->keyBy(fn (array $row) => (int) $row['id']);
+
+        if ($emptied->isEmpty()) {
+            return null;
+        }
+
+        $targeted = MatrixGradeCompetency::whereIn('target_proficiency_level_id', $emptied->keys())
+            ->value('target_proficiency_level_id');
+
+        return $targeted === null ? null
+            : "'{$emptied[$targeted]['name_en']}' needs at least one key behavior: it is a target level in the matrix grade.";
     }
 
     /**

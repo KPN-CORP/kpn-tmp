@@ -2,7 +2,6 @@
 
 namespace App\Services\Facecard;
 
-use App\Enums\UnitOfMeasurement;
 use App\Models\Competency;
 use App\Models\CompetencyAssessment;
 use App\Models\CompetencyKeyBehavior;
@@ -203,23 +202,17 @@ class AssessmentPlanRules
     }
 
     /**
-     * Why the employee's target / unit / time frame for an assessment plan
-     * can't be saved; empty when it can.
+     * Why the employee can't set an assessment plan's target / unit / time
+     * frame; empty when they can. The values themselves are validated by
+     * FillAssessmentPlanDetailsRequest, which also only admits assessment plans.
      *
-     * @param  array<string, mixed>  $data
      * @return array<string, string>
      */
-    public function checkEmployeeDetails(IndividualDevelopmentPlan $plan, array $data): array
+    public function checkEmployeeDetails(IndividualDevelopmentPlan $plan): array
     {
-        if (! $plan->employeeSetsDetails()) {
-            return ['plan' => 'The target of this plan is set by the assessor.'];
-        }
-
-        if ($this->plans->settledIds([$plan->id]) !== []) {
-            return ['plan' => 'The result of this plan has been submitted, so the plan can no longer be changed.'];
-        }
-
-        return $this->checkTargets($data);
+        return $this->plans->settledIds([$plan->id]) !== []
+            ? ['plan' => 'The result of this plan has been submitted, so the plan can no longer be changed.']
+            : [];
     }
 
     /**
@@ -279,36 +272,6 @@ class AssessmentPlanRules
             if ($rule !== []) {
                 $problems['development_program'] = reset($rule);
             }
-        }
-
-        return $problems;
-    }
-
-    /**
-     * Target, unit and time frame.
-     *
-     * @param  array<string, mixed>  $plan
-     * @return array<string, string>
-     */
-    private function checkTargets(array $plan): array
-    {
-        $problems = [];
-
-        $target = $plan['target'] ?? null;
-        if ($target === null || $target === '' || ! is_numeric($target) || $target < 0) {
-            $problems['target'] = 'Set a target (0 or more).';
-        }
-
-        if (UnitOfMeasurement::tryFrom((string) ($plan['uom'] ?? '')) === null) {
-            $problems['uom'] = 'Pick a unit.';
-        }
-
-        $start = AssessmentPlanService::date($plan['time_frame_start'] ?? null);
-        $end = AssessmentPlanService::date($plan['time_frame_end'] ?? null);
-        if ($start === null) {
-            $problems['time_frame_start'] = 'Set the start date.';
-        } elseif (filled($plan['time_frame_end'] ?? null) && ($end === null || $end->lt($start))) {
-            $problems['time_frame_end'] = 'The end date must be on or after the start date.';
         }
 
         return $problems;
